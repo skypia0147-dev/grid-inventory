@@ -2266,7 +2266,7 @@ namespace FUI::Wheeler
             // writes unk30/unk34/menuName into the sixteen bytes past our
             // allocation. Same tail, same reason, as GridMenu.h; the full
             // account of the crash that found it lives there.
-            REX::EnumSet<RE::UI_MENU_Unk09, std::uint32_t> _vrUnk30{ RE::UI_MENU_Unk09::kNone };
+            REX::EnumSet<RE::VRMenuRenderTarget, std::int32_t> _vrUnk30{ RE::VRMenuRenderTarget::kNone };
             std::byte                                     _vrUnk34{ std::byte{ 1 } };
             RE::BSFixedString                             _vrMenuName{};
         };

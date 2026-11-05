@@ -67,7 +67,7 @@ namespace FUI
         // engine expects (0x30 / 0x34 / 0x38), rather than as opaque padding:
         // the BSFixedString then also releases its ref when we are destroyed.
         // SE/AE never touch these — the cost there is sixteen bytes per menu.
-        REX::EnumSet<RE::UI_MENU_Unk09, std::uint32_t> _vrUnk30{ RE::UI_MENU_Unk09::kNone };
+        REX::EnumSet<RE::VRMenuRenderTarget, std::int32_t> _vrUnk30{ RE::VRMenuRenderTarget::kNone };
         std::byte                                     _vrUnk34{ std::byte{ 1 } };
         RE::BSFixedString                             _vrMenuName{};
     };
