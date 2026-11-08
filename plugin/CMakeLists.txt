@@ -69,6 +69,7 @@ set(SOURCES
     src/game/GoldCoins.cpp
     src/game/BagFilter.h
     src/game/BagFilter.cpp
+    src/game/BeastForm.h
     src/game/Costume.h
     src/game/Costume.cpp
     src/game/DualRing.h

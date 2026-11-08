@@ -1,5 +1,6 @@
 ﻿#include "ui/Wheeler.h"
 
+#include "game/BeastForm.h"
 #include "game/Costume.h"
 #include "ui/Equip.h"
 #include "ui/Fallback.h"
@@ -3418,20 +3419,9 @@ namespace FUI::Wheeler
     // is the question this function was always trying to ask.
     bool YieldingToVanilla()
     {
-        if (auto* mc = RE::MenuControls::GetSingleton(); mc && mc->InBeastForm()) {
-            return true;
-        }
-        // ★A modded form that swaps the race without going through the engine's
-        // beast form still has to be caught, and the mark that separates one
-        // from a vampire is a FACE. A vampire keeps yours -- FaceGenHead is set
-        // on every vanilla vampire race -- while a beast wears something that
-        // is not a face at all, and the flag is clear on WerewolfBeastRace.
-        // Unplayable AND faceless is a transformation; unplayable with your own
-        // face is just you, changed.
-        auto* p = RE::PlayerCharacter::GetSingleton();
-        auto* race = p ? p->GetRace() : nullptr;
-        if (!race || race->GetPlayable()) return false;
-        return !race->data.flags.any(RE::RACE_DATA::Flag::kFaceGenHead);
+        // ★The test itself moved to game/BeastForm.h (1.6.6) so the costume
+        // asks the same question -- it was still asking "unplayable".
+        return BeastForm::PlayerTransformed();
     }
 
     bool SomethingElseOwnsTheKey(std::uint32_t a_pressed)

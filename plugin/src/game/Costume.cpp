@@ -1,6 +1,7 @@
 #include "game/Costume.h"
 
 #include "api/HostApi.h"
+#include "game/BeastForm.h"
 #include "ui/Loadout.h"
 
 #include <algorithm>
@@ -430,8 +431,22 @@ namespace FUI::Costume
         //
         // The request is kept, not dropped: the same watch fires again when the
         // form ends and the real body comes back, and by then this gate opens.
+        //
+        // ★★1.6.6: "transformed" was `!race->GetPlayable()`, and every vanilla
+        // VAMPIRE race is unplayable too -- so a vampire player was a beast
+        // here for good, and ticking the costume did nothing at all, silently
+        // (reported twice, log ends at "[COSTUME] tab -> 1"). The wheel had
+        // already been fixed for the same mistake; both ask BeastForm now.
         static bool s_beastNoted = false;
-        if (!race->GetPlayable()) {
+        if (BeastForm::PlayerTransformed()) {
+            // ★A costume asked for while transformed is answered, not held in
+            // silence: the silence is what hid the vampire bug for a version.
+            if (s_beastNoted && g_tab >= 0) {
+                SKSE::log::info("[COSTUME] costume tab {} refused -- '{}' is a "
+                                "transformed form", g_tab,
+                    race->GetName() ? race->GetName() : "?");
+                g_tab = -1;
+            }
             if (!s_beastNoted) {
                 s_beastNoted = true;
                 // ★★A TRANSFORMATION TAKES THE COSTUME OFF. Holding it back
