@@ -831,6 +831,13 @@ namespace FUI::Theme
     bool ChromeSliderInt(const char* a_id, int* a_v, int a_min, int a_max,
                          float a_w, const char* a_fmt = "%d");
 
+    // ★(1.6.6) How far one arrow repeat moves a count slider over a_range.
+    // One unit while tapping; the longer the arrow is HELD, the larger the
+    // step, so a 10,000 G pouch walks to zero in seconds instead of minutes
+    // (pad report: the d-pad is the pad's only way to move the count). Ask it
+    // on the frame IsKeyPressed(arrow, repeat) fired.
+    [[nodiscard]] int ArrowStep(ImGuiKey a_arrow, int a_range);
+
     // float twin, absolute position tracking (the settings rows previously
     // used DragFloat under slider-looking chrome — dragging felt broken
     // because the value crawled by drag-speed instead of following the mouse)

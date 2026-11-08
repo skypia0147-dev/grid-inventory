@@ -116,6 +116,10 @@ namespace FUI::UIRoot
     void RequestClientSuppress(bool a_on, const char* a_who);
 
     [[nodiscard]] bool IsSuppressed();
+    // MenuControls' entry hook (Wheeler MenuLock): while an engine box hides
+    // the board, rename a pad 'Click' to 'Accept' so the box can be answered.
+    // Returns true if it renamed; the caller restores the name after the call.
+    bool PadAcceptForBox(RE::ButtonEvent* a_btn);
     // True while the current hold belongs to a named client (kClient above).
     [[nodiscard]] bool IsSuppressedByClient();
     // ★The engine's own question: is our menu on the stack at all. Suppression
@@ -211,7 +215,10 @@ namespace FUI::UIRoot
     //   a_right : right stick (scroll) vs left stick (pointer)
     //   a_idCode: RE::BSWin32GamepadDevice::Keys value
     void NotePadStick(bool a_right, float a_x, float a_y);
-    void NotePadButton(std::uint32_t a_idCode, bool a_pressed);
+    // a_downEdge: this event is the press itself, not a held repeat
+    void NotePadButton(std::uint32_t a_idCode, bool a_pressed, bool a_downEdge);
+    // The pad owns the pointer right now (the mouse has not taken it back).
+    [[nodiscard]] bool PadActive();
     // A genuine mouse event hands the pointer back. Must come from a real
     // device event: the OS cursor's POSITION is useless as a signal here,
     // because the game parks and re-warps it while a pad is driving.

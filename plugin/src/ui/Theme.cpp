@@ -2641,6 +2641,21 @@ namespace FUI::Theme
             Val(), buf);
     }
 
+    int ArrowStep(ImGuiKey a_arrow, int a_range)
+    {
+        const auto* kd = ImGui::GetKeyData(a_arrow);
+        const float held = kd ? kd->DownDuration : 0.0f;
+        // Tapping and the first moment of a hold stay exact; after that the
+        // step is a share of the whole range, so the time to cross it is the
+        // same for 20 arrows and for 10,000 gold (ImGui repeats ~20/s).
+        int div = 0;
+        if (held >= 3.0f)      div = 20;    // ~1 s for the rest of the range
+        else if (held >= 1.5f) div = 50;
+        else if (held >= 0.6f) div = 200;
+        if (div == 0 || a_range <= 0) return 1;
+        return (std::max)(1, (a_range + div - 1) / div);
+    }
+
     bool ChromeSliderInt(const char* a_id, int* a_v, int a_min, int a_max,
                          float a_w, const char* a_fmt)
     {

@@ -13634,11 +13634,13 @@ std::function<void(RE::TESBoundObject*, int, RE::ExtraDataList*)> g_dropWorld;
         // GI52: keys stand down while a text field owns the keyboard.
         const bool typing = ImGui::GetIO().WantTextInput;
         if (!typing && ImGui::IsKeyPressed(ImGuiKey_LeftArrow, true) && g_pouchSlider > 0) {
-            --g_pouchSlider;
+            g_pouchSlider = (std::max)(0, g_pouchSlider -
+                                          Theme::ArrowStep(ImGuiKey_LeftArrow, stored));
             Sfx::SelectOff();
         }
         if (!typing && ImGui::IsKeyPressed(ImGuiKey_RightArrow, true) && g_pouchSlider < stored) {
-            ++g_pouchSlider;
+            g_pouchSlider = (std::min)(stored, g_pouchSlider +
+                                               Theme::ArrowStep(ImGuiKey_RightArrow, stored));
             Sfx::SelectOn();
         }
         ImGui::Dummy(ImVec2(0.0f, 6.0f * S));

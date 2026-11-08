@@ -865,8 +865,16 @@ namespace FUI::UIRoot
             // ★Resolved at PRESS and remembered per button -- the same rule
             // the triggers follow. A popup that closes while A is held must
             // release the Enter it pressed, not a mouse button it never did.
+            // ★(1.6.6) + the two pouch withdraw windows. Both are a count and
+            // a confirm that listen for Enter and the arrows, and both were
+            // missing here -- so on a pad A arrived as a CLICK at the pointer,
+            // and with the pointer off the confirm button it clicked the board
+            // behind the window instead (reported: "it cancels the first item
+            // and selects the one you are hovering over").
             const bool modal = LootBarter::SliderActive() ||
                                LootBarter::ConfirmActive() ||
+                               LootBarter::ShelfPouchOpen() ||
+                               Grid::IsPouchOpen() ||
                                Grid::IsTrashConfirmOpen() ||
                                Equip::IsPopupOpen();
             static bool s_priAsEnter = false;
@@ -3882,6 +3890,13 @@ namespace FUI::UIRoot
             g_suppressByClient.store(false);
         }
         if (g_suppressed.exchange(a_on) == a_on) return;
+        // ★★(1.6.6) LEND THE ENGINE'S BOXES THE PAD.
+        //
+        // (The pad's A under an engine box is renamed at MenuControls' entry
+        // -- see PadAcceptForBox. Two tries to fix it HERE by taking the
+        // cursor away both failed in game: the cursor's show-count was already
+        // -1, and stripping the cursor context changed nothing while the engine
+        // put it back on its own at the box's close.)
         if (a_on) {
             g_suppressTicks = 0;
             // ★Step 0 of the plan, done in the field instead of guessed at:
@@ -3936,6 +3951,30 @@ namespace FUI::UIRoot
     }
 
     bool IsSuppressed() { return g_suppressed.load(std::memory_order_relaxed); }
+
+    bool PadAcceptForBox(RE::ButtonEvent* a_btn)
+    {
+        // ★★(1.6.6) A POISON CONFIRM OVER THE GRID, ANSWERED FROM A PAD.
+        //
+        // Our menu keeps the cursor up, and with the cursor up the engine
+        // names the pad's A 'Click' -- a mouse click at a pointer nobody is
+        // steering. The box listens for 'Accept', so A did nothing and only
+        // the real mouse could answer it. Everything else already worked: the
+        // d-pad's 'Left'/'Right' passed through our hidden menu and moved the
+        // box's selection (measured). So rename exactly this one event, for
+        // exactly this case -- the board hidden behind an engine box -- and
+        // the box gets the A it understands.
+        if (!a_btn || !g_suppressed.load(std::memory_order_relaxed)) return false;
+        if (a_btn->GetDevice() != RE::INPUT_DEVICE::kGamepad) return false;
+        auto* ue = RE::UserEvents::GetSingleton();
+        if (!ue || a_btn->QUserEvent() != ue->click) return false;
+        auto* ui = RE::UI::GetSingleton();
+        if (!ui || !ui->IsMenuOpen(RE::MessageBoxMenu::MENU_NAME)) return false;
+        auto* id = a_btn->AsIDEvent();
+        if (!id) return false;
+        id->userEvent = ue->accept;
+        return true;
+    }
 
     bool IsSuppressedByClient() { return g_suppressByClient.load(); }
 
@@ -4523,6 +4562,8 @@ namespace FUI::UIRoot
         handler->ProcessThumbstick(a_event);
     }
 
+    bool PadActive() { return g_padActive.load(); }
+
     void NotePadStick(bool a_right, float a_x, float a_y)
     {
         // Radial dead zone, then a squared response: small deflections stay
@@ -4546,7 +4587,7 @@ namespace FUI::UIRoot
         if (nx != 0.0f || ny != 0.0f) MarkPadActive(true);
     }
 
-    void NotePadButton(std::uint32_t a_idCode, bool a_pressed)
+    void NotePadButton(std::uint32_t a_idCode, bool a_pressed, bool a_downEdge)
     {
         using K = RE::BSWin32GamepadDevice::Keys;
         // The triggers are analog axes with no bit in the XInput button mask —
@@ -4555,6 +4596,14 @@ namespace FUI::UIRoot
         if (a_idCode == K::kLeftTrigger)  bit = 1u << 16;
         if (a_idCode == K::kRightTrigger) bit = 1u << 17;
         if (bit == 0 || (bit & (bit - 1)) != 0) return;   // single bit only
+        // ★★(1.6.6) A HELD BUTTON WE NEVER SAW GO DOWN IS SOMEBODY ELSE'S.
+        // The engine repeats a held button as "pressed" every frame. The A
+        // that answered a poison confirm was still down when the box closed
+        // and the board went live, and its next repeat read here as a fresh
+        // press -- picking up whatever tile sat under the pointer (measured:
+        // box closed, then 'lift' with no new press). Only a down edge starts
+        // a press; repeats only continue one we already have.
+        if (a_pressed && !a_downEdge && (g_padRaw.load() & bit) == 0) return;
 
         const int idx = std::countr_zero(bit);
         if (a_pressed) {

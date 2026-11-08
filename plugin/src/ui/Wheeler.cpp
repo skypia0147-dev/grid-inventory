@@ -1902,8 +1902,30 @@ namespace FUI::Wheeler
                         b->GetRuntimeData().value = 0.0f;
                     }
                 }
+                // ★(1.6.6) Not the wheel's business, but this is the one
+                // place that runs BEFORE MenuControls reads an event: a pad A
+                // under an engine box over the hidden grid is renamed to the
+                // 'Accept' the box listens for (UIRoot::PadAcceptForBox).
+                // Same discipline as the blanking -- rename, call, put back.
+                RE::ButtonEvent* renamed[4]{};
+                int              nr = 0;
+                if (a_event) {
+                    for (auto* e = *a_event; e && nr < 4; e = e->next) {
+                        if (auto* b = e->AsButtonEvent(); b && UIRoot::PadAcceptForBox(b)) {
+                            renamed[nr++] = b;
+                        }
+                    }
+                }
                 const auto r = _ProcessEvent(a_this, a_event, a_src);
                 for (int i = 0; i < n; ++i) saved[i].b->GetRuntimeData().value = saved[i].v;
+                if (nr > 0) {
+                    if (auto* ue = RE::UserEvents::GetSingleton()) {
+                        for (int i = 0; i < nr; ++i) {
+                            if (auto* id = renamed[i]->AsIDEvent()) id->userEvent = ue->click;
+                        }
+                    }
+                    SKSE::log::info("[PAD] A under an engine box: 'Click' passed as 'Accept'");
+                }
                 return r;
             }
             static void Install()

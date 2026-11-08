@@ -261,6 +261,11 @@ namespace FUI
             // player unable to close IT, and our menu must not react to keys
             // aimed at a command line.
             if (UIRoot::IsBookOpen() || UIRoot::IsConsoleOpen()) break;
+            // ★(1.6.6) ...and a box sitting over us owns every key too. A pad's
+            // B under a poison confirm closed the hidden INVENTORY instead of
+            // the box (measured: 'Cancel', supp=1, then our session closing).
+            // Same rule the Scaleform branch below already follows.
+            if (UIRoot::IsSuppressed()) break;
             if (const auto* data = reinterpret_cast<RE::BSUIMessageData*>(a_message.data)) {
                 // While a text field owns the keyboard, EVERY key is text —
                 // swallow the whole user-event channel (J opened the Journal
@@ -475,6 +480,15 @@ namespace FUI
                     if (UIRoot::IsTextInputActive() &&
                         (GetAsyncKeyState(vk) & 0x8000) == 0) {
                         return;   // WASD-translated while typing: not a real arrow
+                    }
+                    // ★(1.6.6) The same translation turns the LEFT STICK into
+                    // arrows, so swinging the pointer moved a count slider's
+                    // value too (pad report). On a pad the d-pad already
+                    // arrives as arrows by its own road (UIRoot's
+                    // TranslatePadButtons); a GFx arrow with no physical key
+                    // behind it is the stick, and it is not a count.
+                    if (UIRoot::PadActive() && (GetAsyncKeyState(vk) & 0x8000) == 0) {
+                        return;
                     }
                     s_arrowLive[ai] = true;
                 } else {

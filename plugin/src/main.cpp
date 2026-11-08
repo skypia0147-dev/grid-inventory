@@ -693,6 +693,54 @@ namespace
         return k ? k : 0x19;   // P -- Quick Magic's own default
     }
 
+    // ★(1.6.6) The PAD's way to the magic menu. Measured in vanilla: Back
+    // (0x0020) in the MagicMenu closes it and raises the inventory -- the
+    // item screens' own hop. Ours only ever read the keyboard's Quick Magic
+    // key, so on a pad the inventory was a dead end: in, but never back
+    // (reported). Ask the item-menu contexts for the binding first, so a pad
+    // rebind is followed; Back is the default it falls to.
+    [[nodiscard]] std::uint32_t PadMagicCode()
+    {
+        constexpr std::uint32_t kBack = 0x0020;
+        auto* ue = RE::UserEvents::GetSingleton();
+        auto* cm = RE::ControlMap::GetSingleton();
+        if (!ue || !cm) return kBack;
+        using Ctx = RE::UserEvents::INPUT_CONTEXT_ID;
+        std::uint32_t found = kBack;
+        for (const auto ctx : { Ctx::kItemMenu, Ctx::kMenuMode, Ctx::kInventory }) {
+            const auto k = cm->GetMappedKey(ue->quickMagic, RE::INPUT_DEVICE::kGamepad, ctx);
+            if (k != 0xFF && k != 0) { found = k; break; }
+        }
+        static std::uint32_t s_said = 0;
+        if (s_said != found) {
+            s_said = found;
+            logger::info("[INV] pad magic hop resolves to button {:#06x}", found);
+        }
+        return found;
+    }
+
+    // Close the grid and raise the vanilla MagicMenu, journal-style. Shared by
+    // the keyboard's Quick Magic key and the pad's (PadMagicCode). Runs as a
+    // UI task: the input thread only asks.
+    void HopToMagic()
+    {
+        SKSE::GetTaskInterface()->AddUITask([]() {
+            if (FUI::UIRoot::IsTextInputActive()) {
+                return;   // typing 'p' into a text field
+            }
+            // plain inventory only: a loot/barter session has a partner to
+            // tear down, and vanilla refuses menu hopping out of those
+            // screens too
+            if (FUI::LootBarter::CurrentMode() != FUI::LootBarter::Mode::kNormal) {
+                return;
+            }
+            FUI::UIRoot::Close();
+            if (auto* q = RE::UIMessageQueue::GetSingleton()) {
+                q->AddMessage(RE::MagicMenu::MENU_NAME, RE::UI_MESSAGE_TYPE::kShow, nullptr);
+            }
+        });
+    }
+
     // ---- Input sink ----
     class InputSink : public RE::BSTEventSink<RE::InputEvent*>
     {
@@ -782,6 +830,12 @@ namespace
                 if (e->GetDevice() == RE::INPUT_DEVICE::kGamepad) {
                     if (!FUI::UIRoot::IsBoardLive()) continue;   // suppressed: their input
                     if (FUI::UIRoot::IsBookOpen()) continue;   // the book has input
+                    // ★(1.6.6) the pad's hop to the magic menu -- see PadMagicCode
+                    if (auto* hb = e->AsButtonEvent();
+                        hb && hb->IsDown() && hb->GetIDCode() == PadMagicCode()) {
+                        HopToMagic();
+                        continue;
+                    }
                     if (auto* ts = e->AsThumbstickEvent()) {
                         FUI::UIRoot::NotePadStick(ts->IsRight(), ts->xValue, ts->yValue);
                         // let the engine's cursor move itself (see the header)
@@ -793,7 +847,8 @@ namespace
                     } else if (auto* gb = e->AsButtonEvent()) {
                         // held state, not the down EDGE: the UI needs press and
                         // release both (click-drag, the shift modifier)
-                        FUI::UIRoot::NotePadButton(gb->GetIDCode(), gb->IsPressed());
+                        FUI::UIRoot::NotePadButton(gb->GetIDCode(), gb->IsPressed(),
+                                                   gb->IsDown());
                     }
                     continue;
                 }
@@ -867,26 +922,7 @@ namespace
                     // kItemMenu context never translates this key into a user
                     // event, so it is read raw here exactly like the
                     // Inventory key above (same 0xFF fallback story).
-                    const auto mscan = MagicScanCode();
-                    if (btn->GetIDCode() == mscan) {
-                        SKSE::GetTaskInterface()->AddUITask([]() {
-                            if (FUI::UIRoot::IsTextInputActive()) {
-                                return;   // typing 'p' into a text field
-                            }
-                            // plain inventory only: a loot/barter session has
-                            // a partner to tear down, and vanilla refuses menu
-                            // hopping out of those screens too
-                            if (FUI::LootBarter::CurrentMode() !=
-                                FUI::LootBarter::Mode::kNormal) {
-                                return;
-                            }
-                            FUI::UIRoot::Close();
-                            if (auto* q = RE::UIMessageQueue::GetSingleton()) {
-                                q->AddMessage(RE::MagicMenu::MENU_NAME,
-                                              RE::UI_MESSAGE_TYPE::kShow, nullptr);
-                            }
-                        });
-                    }
+                    if (btn->GetIDCode() == MagicScanCode()) HopToMagic();
                 }
             }
             return RE::BSEventNotifyControl::kContinue;

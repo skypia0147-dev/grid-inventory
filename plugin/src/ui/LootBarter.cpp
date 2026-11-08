@@ -1213,6 +1213,8 @@ namespace FUI::LootBarter
         Sfx::SelectOn();   // click / shift+click opened the quantity popup
     }
 
+    bool ShelfPouchOpen() { return !g_shelfPouchSpot.empty(); }
+
     bool IsPopupOpen()
     {
         return g_confirm.active || g_slider.active || !g_shelfBags.empty() ||
@@ -2664,12 +2666,14 @@ namespace FUI::LootBarter
         // must never confirm a popup that happens to be open.
         const bool typing = ImGui::GetIO().WantTextInput;
         if (!typing && ImGui::IsKeyPressed(ImGuiKey_LeftArrow, true) && g_slider.value > 0) {
-            --g_slider.value;
+            g_slider.value = (std::max)(0, g_slider.value -
+                                           Theme::ArrowStep(ImGuiKey_LeftArrow, g_slider.max));
             Sfx::SelectOff();
         }
         if (!typing && ImGui::IsKeyPressed(ImGuiKey_RightArrow, true) &&
             g_slider.value < g_slider.max) {
-            ++g_slider.value;
+            g_slider.value = (std::min)(g_slider.max, g_slider.value +
+                                        Theme::ArrowStep(ImGuiKey_RightArrow, g_slider.max));
             Sfx::SelectOn();
         }
 
@@ -4089,11 +4093,13 @@ namespace
         const bool typing = ImGui::GetIO().WantTextInput;
         if (!typing && ImGui::IsKeyPressed(ImGuiKey_LeftArrow, true) &&
             g_shelfPouchSlider > 0) {
-            --g_shelfPouchSlider;
+            g_shelfPouchSlider = (std::max)(0, g_shelfPouchSlider -
+                                               Theme::ArrowStep(ImGuiKey_LeftArrow, stored));
         }
         if (!typing && ImGui::IsKeyPressed(ImGuiKey_RightArrow, true) &&
             g_shelfPouchSlider < stored) {
-            ++g_shelfPouchSlider;
+            g_shelfPouchSlider = (std::min)(stored, g_shelfPouchSlider +
+                                                    Theme::ArrowStep(ImGuiKey_RightArrow, stored));
         }
         ImGui::Dummy(ImVec2(0.0f, 6.0f * S));
         center(btnRow);

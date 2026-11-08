@@ -328,6 +328,8 @@ namespace FUI::LootBarter
                         bool a_fav = true);   // GI25 / GI36 (this popup only fires for a star)
     void DrawConfirm();   // UIRoot::Render (top level)
     [[nodiscard]] bool ConfirmActive();
+    // The shelf pouch's withdraw window (a count + confirm, like the slider).
+    [[nodiscard]] bool ShelfPouchOpen();
 
     // I/ESC layering: close the topmost open popup (confirm > slider);
     // returns false when neither is open (the caller may close more UI)
