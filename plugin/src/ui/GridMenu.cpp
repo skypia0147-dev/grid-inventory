@@ -416,12 +416,15 @@ namespace FUI
 
     void GridInventoryMenu::OnMouseEvent(RE::GFxEvent* a_event, const bool a_down)
     {
-        const auto  mouseSource = GetMouseSourceFromMessageExtraInfo();
-        const auto* mouseEvent  = reinterpret_cast<RE::GFxMouseEvent*>(a_event);
-        auto&       io          = ImGui::GetIO();
-
-        io.AddMouseSourceEvent(mouseSource);
-        io.AddMouseButtonEvent(static_cast<int>(mouseEvent->button), a_down);
+        // ★(1.6.6) The BUTTON no longer comes from here. A Scaleform mouse
+        // event is made after the control map remaps it, so a right button
+        // rebound to Forward never arrived as a click (bug 1147028). The
+        // buttons are read by device code in the input sink instead
+        // (UIRoot::NoteMouseButton); this event still says the mouse is the
+        // source, and still stops here so nothing under us sees it.
+        (void)a_event;
+        (void)a_down;
+        ImGui::GetIO().AddMouseSourceEvent(GetMouseSourceFromMessageExtraInfo());
     }
 
     void GridInventoryMenu::OnMouseWheelEvent(RE::GFxEvent* a_event)

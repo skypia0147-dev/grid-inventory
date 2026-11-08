@@ -816,6 +816,12 @@ namespace
                 // A real mouse event hands the pointer back from the pad.
                 // This is the ONLY reliable signal — see UIRoot::NoteMouseInput.
                 if (e->GetDevice() == RE::INPUT_DEVICE::kMouse) {
+                    // ★(1.6.6) the BUTTONS are read here, by device code, not
+                    // from the Scaleform mouse events -- see NoteMouseButton
+                    if (auto* mb = e->AsButtonEvent()) {
+                        FUI::UIRoot::NoteMouseButton(mb->GetIDCode(), mb->IsPressed(),
+                                                     mb->IsDown());
+                    }
                     // IsBoardLive: while a window sits over us the pointer
                     // is theirs, and taking it back would fight them for it
                     if (FUI::UIRoot::IsBoardLive()) {

@@ -223,6 +223,9 @@ namespace FUI::UIRoot
     // device event: the OS cursor's POSITION is useless as a signal here,
     // because the game parks and re-warps it while a pad is driving.
     void NoteMouseInput();
+    // Mouse buttons by device code (0 left, 1 right, 2 middle), from the input
+    // sink -- immune to control-map rebinds. a_downEdge: the press itself.
+    void NoteMouseButton(std::uint32_t a_idCode, bool a_pressed, bool a_downEdge);
     // Should GridMenu keep asking for the vanilla Cursor Menu? False only when
     // we have taken over the pointer ourselves (see PadCursorMode).
     [[nodiscard]] bool WantsGameCursor();

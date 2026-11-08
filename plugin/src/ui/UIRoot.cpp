@@ -787,6 +787,13 @@ namespace FUI::UIRoot
         constexpr float kPadCursorSpeed = 1400.0f;   // px/s at full deflection
         constexpr float kPadScrollRate  = 26.0f;
 
+        // ★(1.6.6) mouse buttons by device code (NoteMouseButton): what is down
+        // and ours, what went down while someone else had the screen, and what
+        // ImGui was last told.
+        std::atomic<std::uint32_t> g_mouseRaw{ 0 };
+        std::atomic<std::uint32_t> g_mouseForeign{ 0 };
+        std::uint32_t              g_mousePrev = 0;
+
         std::atomic<bool> g_padSeed{ false };   // park the cursor mid-screen once
         std::atomic<bool> g_padSuppressed{ false };   // the mouse took over
 
@@ -1165,6 +1172,20 @@ namespace FUI::UIRoot
                 g_padRaw.store(0);
                 g_padHeld.store(0);
                 TranslatePadButtons();   // emits the releases
+            }
+
+            // ★(1.6.6) the mouse buttons, by device code -- NoteMouseButton.
+            // Before the position events below on purpose: ImGui queues in
+            // order, and this frame's pointer is already where the click is
+            // (the previous frame's pos event put it there).
+            {
+                const std::uint32_t now = g_mouseRaw.load() & ~g_mouseForeign.load();
+                if (const std::uint32_t ch = now ^ g_mousePrev; ch != 0) {
+                    for (int b = 0; b < 3; ++b) {
+                        if (ch & (1u << b)) io.AddMouseButtonEvent(b, (now & (1u << b)) != 0);
+                    }
+                    g_mousePrev = now;
+                }
             }
 
             if (g_padActive.load()) {
@@ -4464,6 +4485,11 @@ namespace FUI::UIRoot
         g_padRaw.store(0);
         g_padHeld.store(0);
         g_padPrev = 0;
+        // ...and the mouse buttons' (1.6.6): ImGui was just cleared, so it is
+        // told nothing more about them, and a button still held now belongs to
+        // whatever comes next -- foreign until it is released.
+        g_mouseForeign.fetch_or(g_mouseRaw.exchange(0));
+        g_mousePrev = 0;
         // ★★GIVE THE CURSOR BACK, unconditionally and last. A cursor left
         // hidden is a game the player cannot click, so this runs on every exit
         // from the menu -- not only the tidy ones.
@@ -4643,6 +4669,38 @@ namespace FUI::UIRoot
         }
         g_padHeld.store(actions);
         MarkPadActive(true);
+    }
+
+    void NoteMouseButton(std::uint32_t a_idCode, bool a_pressed, bool a_downEdge)
+    {
+        // ★★(1.6.6) THE MOUSE BUTTONS COME FROM THE DEVICE, NOT THE MOVIE.
+        //
+        // They used to arrive as Scaleform mouse events, and those are made
+        // AFTER the control map has had its say. Rebind the right button to
+        // Forward (reported: DeadlyAccurate, bug 1147028) and the remap's
+        // linked menu mapping turns it into a direction in menu mode -- the
+        // menu never sees a right click again, and use / equip / read, which
+        // all live on it, are gone. The device code (0 left, 1 right,
+        // 2 middle) is the button itself, whatever it is bound to.
+        //
+        // State is kept here as bits and handed to ImGui by MouseHandler on
+        // the render thread, the pad's own pattern. A press that STARTED while
+        // the board was not live (answering a box over us) is not ours: it is
+        // ignored until released, so the click that closed the box does not
+        // land on the tile beneath it -- the pad's leak, from the mouse side.
+        if (a_idCode > 2) return;   // wheel and extra buttons: not here
+        const std::uint32_t bit = 1u << a_idCode;
+        if (!a_pressed) {
+            g_mouseRaw.fetch_and(~bit);
+            g_mouseForeign.fetch_and(~bit);
+            return;
+        }
+        if (!a_downEdge) return;   // a held repeat only continues a press
+        if (IsBoardLive()) {
+            g_mouseRaw.fetch_or(bit);
+        } else {
+            g_mouseForeign.fetch_or(bit);
+        }
     }
 
     void NoteMouseInput()
