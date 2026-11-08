@@ -50,12 +50,12 @@ find_path(RAPIDCSV_INCLUDE_DIRS "rapidcsv.h")
 # Same project name and target (CommonLibSSE::CommonLibSSE), same licence
 # (GPL-3.0). It brings one new dependency: directxtk.
 include(FetchContent)
-FetchContent_Declare(
-    CommonLibSSE
-    GIT_REPOSITORY https://github.com/alandtse/CommonLibVR.git
-    GIT_TAG 0e167dd4c3981d586a53953e2c1a608e2c4ccedf   # ng @ 2026-08-21
-)
-FetchContent_MakeAvailable(CommonLibSSE)
+# --- CommonLibSSE-NG (F:\Anti 공용 진입점) ---
+# 공용 설치본이 있으면 그걸 쓰고(빌드 0분), 없거나 MSVC 툴셋이 바뀌었으면
+# 예전처럼 소스에서 빌드한다. 리포/커밋 고정, 테스트 옵션 차단, alandtse
+# 라인을 쓰는 이유(1.7.99 판별 · Address Library FORMAT 5)는 모두 그 파일에
+# 한 번만 적혀 있다 — CLAUDE.md §4-2.
+include("F:/Anti/_commonlib/UseCommonLibSSE.cmake")
 
 # --- Plugin target ---
 set(SOURCES
