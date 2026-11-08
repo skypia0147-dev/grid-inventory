@@ -2908,7 +2908,7 @@ namespace
 }
 
 SKSEPluginInfo(
-    .Version              = { 1, 6, 5, 0 },
+    .Version              = { 1, 6, 6, 0 },
     .Name                 = "GridInventory",
     .Author               = "Smooth",
     .RuntimeCompatibility = SKSE::VersionIndependence::AddressLibrary)
