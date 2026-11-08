@@ -1890,6 +1890,21 @@ namespace FUI::LootBarter
         };
 
         for (const auto& r : g_xfer) {
+            // ★A1 (1.6.6): "selling to Lucan crashes" came with no crash log.
+            // One line per transfer, flushed before the engine is asked, so a
+            // crash inside these calls leaves the move it died on as the last
+            // line of the log -- item, count, price and both containers.
+            SKSE::log::info("[XFER] {} '{}' {:08X} x{} price {} src {:08X} ({})",
+                r.dir == XferReq::kTake     ? "take"  :
+                r.dir == XferReq::kStore    ? "store" :
+                r.dir == XferReq::kBuy      ? "buy"   :
+                r.dir == XferReq::kSell     ? "sell"  :
+                r.dir == XferReq::kPickTake ? "steal" : "plant",
+                r.obj ? r.obj->GetName() : "<null>",
+                r.obj ? r.obj->GetFormID() : 0u, r.count, r.price,
+                source ? source->GetFormID() : 0u,
+                source && source->GetBaseObject()
+                    ? source->GetBaseObject()->GetName() : "<no base>");
             // ★1.4/B0 -- registered HERE, once, for all six directions: this is
             // the last point before the engine is asked, and every branch below
             // ends in a RemoveItem that will come back to us as an event. The
@@ -2501,6 +2516,9 @@ namespace FUI::LootBarter
             }
             }
         }
+        // A1: the engine calls above all returned -- a crash after this line
+        // is not inside a transfer
+        SKSE::log::info("[XFER] batch of {} done", g_xfer.size());
         g_xfer.clear();
         if (goldMoved && gold) {
             // one coin clink per transaction batch: picked up when selling,

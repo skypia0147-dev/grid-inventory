@@ -626,6 +626,19 @@ namespace
             return;
         }
         *path /= "GridInventory.log";
+        // ★A1 (1.6.6): the sink below truncates, so a relaunch after a crash
+        // wiped the only record of what the crashed session was doing. Keep
+        // the previous session beside it -- a reporter who restarted the game
+        // still has the log that matters.
+        {
+            std::error_code ec;
+            if (std::filesystem::exists(*path, ec)) {
+                auto prev = *path;
+                prev.replace_filename("GridInventory.prev.log");
+                std::filesystem::copy_file(*path, prev,
+                    std::filesystem::copy_options::overwrite_existing, ec);
+            }
+        }
         auto sink = std::make_shared<spdlog::sinks::basic_file_sink_mt>(path->string(), true);
         auto log = std::make_shared<spdlog::logger>("global", std::move(sink));
         log->set_level(spdlog::level::info);
@@ -2577,6 +2590,14 @@ namespace
         FUI::UIRoot::Close();   // hide across load/new game
     }
 
+    // The save/load/delete messages carry the save's file name (no extension).
+    std::string SaveNameOf(const SKSE::MessagingInterface::Message* a_msg)
+    {
+        if (!a_msg || !a_msg->data || a_msg->dataLen == 0) return "<unnamed>";
+        const auto* s = static_cast<const char*>(a_msg->data);
+        return std::string(s, strnlen(s, a_msg->dataLen));
+    }
+
     // Registered with sender == "SKSE", so every `type` here really is a
     // lifecycle value. GI10's ABI messages arrive on a SEPARATE listener
     // (HostApi::Install) precisely so that stays true.
@@ -2624,7 +2645,19 @@ namespace
             // ⓛ probe: the museum index, once the forms are real
             SKSE::GetTaskInterface()->AddTask([]() { FUI::Lotd::Rebuild(); });
             break;
+        // ★A1 (1.6.6): "my saves were deleted / did not save" came with no
+        // log at all, and nothing in ours could say whether a save happened.
+        // SKSE announces every save, load and delete with the file's name;
+        // printing them puts the save timeline beside everything else.
+        case SKSE::MessagingInterface::kSaveGame:
+            // sent as the save STARTS -- the cosave begin/end lines follow it
+            logger::info("[SAVE] save requested: '{}'", SaveNameOf(a_msg));
+            break;
+        case SKSE::MessagingInterface::kDeleteGame:
+            logger::warn("[SAVE] save DELETED: '{}'", SaveNameOf(a_msg));
+            break;
         case SKSE::MessagingInterface::kPreLoadGame:
+            logger::info("[SAVE] loading: '{}'", SaveNameOf(a_msg));
             ResetSession();
             // ★Before, not after: the engine swaps the inventory during the
             // load and any event that crosses it belongs to neither side.
@@ -2682,12 +2715,20 @@ namespace
 
     void SaveCallback(SKSE::SerializationInterface* a_intfc)
     {
+        // ★A1 (1.6.6): bracket the cosave write. A "begin" with no "end"
+        // names the module the save died in; the duration says whether ours
+        // is the slow part of a save that looked like it never happened.
+        const auto t0 = std::chrono::steady_clock::now();
+        logger::info("[SAVE] cosave write begin");
         FUI::Loadout::SaveGame(a_intfc);
         FUI::Grid::SaveGame(a_intfc);
         FUI::GoldCoins::SaveGame(a_intfc);
         FUI::Costume::SaveGame(a_intfc);
         FUI::LootBarter::SaveGame(a_intfc);   // F7: container spot memory (GCLY)
         FUI::Wheeler::SaveGame(a_intfc);      // quick-wheel slot order (GWHL)
+        logger::info("[SAVE] cosave write end ({} ms)",
+            std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - t0).count());
     }
 
     void LoadCallback(SKSE::SerializationInterface* a_intfc)
