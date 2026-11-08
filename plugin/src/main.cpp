@@ -24,6 +24,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <deque>
 
 #include <filesystem>
 #include <fstream>
@@ -2122,11 +2123,68 @@ namespace
     // kNPCMode companion, kSteal owned containers (F6a) and kPickpocket
     // living targets (F6b, vanilla roll via AttemptPickpocket). Same
     // swallow-then-open pattern.
+    // ★★(1.6.6) A SECOND CONTAINER ASKED FOR DURING THE HANDOVER WAITS ITS TURN.
+    //
+    // Swiftly Order Squad's "Inventory" command opens every follower in turn:
+    // `while Utility.IsInMenuMode() Wait(0.5)` and then OpenInventory. Vanilla
+    // keeps menu mode up the whole time one follower is open, so the next one
+    // waits. Ours has a GAP: the vanilla ContainerMenu closes, and our grid
+    // opens a frame later -- and in that frame nothing pauses the game, the
+    // script's wait falls through, the next follower's container opens, and
+    // the intercept seated that follower as the partner of the grid that was
+    // already on its way. One follower, every time (reported: midnnght, bug
+    // 1160234).
+    //
+    // So a container that opens while a partner grid is still being raised
+    // is hidden and remembered, and opened again -- the engine's own
+    // OpenContainer -- once the grid it would have hijacked has closed.
+    struct QueuedPartner
+    {
+        RE::ObjectRefHandle handle;
+        std::int32_t        mode = 0;
+    };
+    std::deque<QueuedPartner> g_partnerQueue;
+    bool                      g_partnerGridArming = false;   // Open() sent, menu not up yet
+
+    void OpenContainerOf(RE::TESObjectREFR* a_ref, std::int32_t a_mode)
+    {
+        // Declared by mainline CommonLib (TESObjectREFR::OpenContainer), not by
+        // the fork we build against -- same id, called directly.
+        using func_t = void(const RE::TESObjectREFR*, std::int32_t);
+        static REL::Relocation<func_t> func{ RELOCATION_ID(50211, 51140) };
+        func(a_ref, a_mode);
+    }
+
+    void HandlePartnerQueue(const RE::MenuOpenCloseEvent& a_event)
+    {
+        if (a_event.menuName != "GridInventoryMenu"sv) return;
+        if (a_event.opening) {
+            g_partnerGridArming = false;
+            return;
+        }
+        g_partnerGridArming = false;
+        if (g_partnerQueue.empty()) return;
+        const auto next = g_partnerQueue.front();
+        g_partnerQueue.pop_front();
+        // Not inside the close event: let the stack settle first.
+        SKSE::GetTaskInterface()->AddTask([next]() {
+            auto ref = next.handle.get();
+            if (!ref) {
+                logger::warn("[LOOT] queued container is gone -- skipped");
+                return;
+            }
+            logger::info("[LOOT] queued container {:08X} '{}' -> opening (mode {})",
+                ref->GetFormID(), ref->GetDisplayFullName(), next.mode);
+            OpenContainerOf(ref.get(), next.mode);
+        });
+    }
+
     bool HandleContainerMenuIntercept(const RE::MenuOpenCloseEvent& a_event)
     {
         if (a_event.menuName != RE::ContainerMenu::MENU_NAME) return false;
         if (!a_event.opening && g_pendingPartnerOpen) {
             g_pendingPartnerOpen = false;
+            g_partnerGridArming = true;
             FUI::UIRoot::Open();
             logger::info("[LOOT] ContainerMenu closed -> grid opening");
             return true;
@@ -2168,6 +2226,24 @@ namespace
                 return false;   // unknown future mode: vanilla
             }
             auto* ref = HandleToRef(RE::ContainerMenu::GetTargetRefHandle());
+            // ★(1.6.6) a partner grid is already on its way: this one waits
+            // (see g_partnerQueue). Only loot/follower screens queue -- a
+            // steal or pickpocket opened in that frame is not something a
+            // script batches, and replaying it would re-roll a crime.
+            if ((g_partnerGridArming || g_pendingPartnerOpen) && ref &&
+                (cmode == RE::ContainerMenu::ContainerMode::kLoot ||
+                 cmode == RE::ContainerMenu::ContainerMode::kNPCMode)) {
+                g_partnerQueue.push_back({ ref->GetHandle(), static_cast<std::int32_t>(cmode) });
+                if (auto* mq = RE::UIMessageQueue::GetSingleton()) {
+                    mq->AddMessage(RE::ContainerMenu::MENU_NAME,
+                        RE::UI_MESSAGE_TYPE::kHide, nullptr);
+                }
+                logger::info("[LOOT] container {:08X} '{}' (mode {}) asked for during the "
+                             "handover -> queued ({} waiting)",
+                    ref->GetFormID(), ref->GetDisplayFullName(), static_cast<int>(cmode),
+                    g_partnerQueue.size());
+                return true;
+            }
             FUI::LootBarter::Enter(gmode, ref);
             if (auto* mq = RE::UIMessageQueue::GetSingleton()) {
                 mq->AddMessage(RE::ContainerMenu::MENU_NAME,
@@ -2268,6 +2344,7 @@ namespace
                 }
                 // one handler per menu concern; true = event fully handled
                 HandleLockpickAutoReopen(*a_event);   // observation only
+                HandlePartnerQueue(*a_event);         // (1.6.6) grid open/close edges
                 HandleMenuHopClose(*a_event) ||
                 HandleOverlayAside(*a_event) ||
                     HandleTextInputHotkeyBlock(*a_event) ||
@@ -2610,6 +2687,9 @@ namespace
             g_movementOff = false;
         }
         g_planBPendingOpen = false;
+        // (1.6.6) a queued follower belongs to the session that asked for it
+        g_partnerQueue.clear();
+        g_partnerGridArming = false;
         // ★suppression does not survive a load either: the window that
         //  asked for it belongs to the session being left -- kOverride,
         //  because a client hold refuses everything softer and its owner
