@@ -13163,7 +13163,17 @@ std::function<void(RE::TESBoundObject*, int, RE::ExtraDataList*)> g_dropWorld;
                 }
             }
             if (ench) {
-                for (auto* e : ench->effects) effectLine(e, Theme::TipGood());
+                // ★(1.6.6) A STAFF'S enchantment is a spell, plumbing and all,
+                // so it takes the tome's rule: described effects only. 1.6.5
+                // gave tomes and scrolls that rule and left the staff out, and
+                // the same reporter came back with the same lines on a staff
+                // ("Reanimate Secondary Effects" under a reanimation staff,
+                // Cunoyu). Weapon on-hit and armour enchantments keep the
+                // fallback -- a mod's effect with no description still needs
+                // a line there.
+                const auto* weap = a_obj->As<RE::TESObjectWEAP>();
+                const bool  staffSpell = weap && weap->IsStaff();
+                for (auto* e : ench->effects) effectLine(e, Theme::TipGood(), staffSpell);
                 // charge (weapons drain per hit; armour enchants don't)
                 if (a_obj->Is(RE::FormType::Weapon) && maxCharge > 0) {
                     float cur = static_cast<float>(maxCharge);
