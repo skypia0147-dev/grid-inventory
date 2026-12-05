@@ -3957,7 +3957,7 @@ namespace FUI::Wheeler
     // it passes 0 before equipping the LEFT hand and 1 before the RIGHT, which
     // is RE::Actor::SlotTypes (kLeftHand = 0, kRightHand = 1).
     // ★No addresses, only ids: this stays version-independent like everything
-    // else here (CLAUDE.md rule 4-1.2).
+    // else here.
     void EngineUnequipSpell(RE::ActorEquipManager* a_em, RE::Actor* a_actor,
                             RE::SpellItem* a_spell, int a_hand)
     {
@@ -3988,7 +3988,7 @@ namespace FUI::Wheeler
         auto* em = RE::ActorEquipManager::GetSingleton();
         // ★Not merely non-null: a player without 3D is one mid-load or in the
         // main menu, and equipping onto that is asking the engine to dress a
-        // body that is not there (CLAUDE.md rule 4).
+        // body that is not there.
         if (!player || !em || !player->Is3DLoaded()) return;
         // ★A POWER is a Spell that lives in the voice slot, so putting one away
         // is the shout's operation and not the hand's -- there is no hand to

@@ -28,7 +28,7 @@
 //
 // Ages are counted in FRAMES, not wall clock: the grid menu pauses the game,
 // and a real-time deadline would expire requests while the player reads a
-// tooltip. (CLAUDE.md's timer rule, same reasoning.)
+// tooltip. (Same reasoning as every other timer here: frame time, not the clock.)
 namespace FUI::Ledger
 {
     [[nodiscard]] bool Enabled();
