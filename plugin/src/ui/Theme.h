@@ -892,7 +892,10 @@ namespace FUI::Theme
     inline constexpr float kDefCapLightAz = 0.0f;
     inline constexpr float kDefCapLightEl = 0.0f;
     [[nodiscard]] constexpr float DefGlowGain(int a_style) { return a_style == 0 ? 1.55f : 0.75f; }
-    [[nodiscard]] constexpr float DefIconGain(int a_slot)  { return a_slot  == 0 ? 1.35f : 1.02f; }
+    // ★(1.6.7) 1.10 for real photographs: every icon is now captured under the
+    // same fixed sky (ItemPreview, CaptureAmbient), so one gain fits them all.
+    // Picked by the author in game against fresh captures.
+    [[nodiscard]] constexpr float DefIconGain(int a_slot)  { return a_slot  == 0 ? 1.10f : 1.02f; }
     // ★★1.0.5 ITEM SHADOW defaults — the ambient-65% mockup the author picked,
     // stated in the same three numbers the sliders now expose.
     inline constexpr float kDefShadowDist = 0.0f;    // px, toward lower-right
