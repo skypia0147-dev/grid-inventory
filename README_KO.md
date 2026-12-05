@@ -35,7 +35,6 @@ Xbox 배열이 아닌 패드도 자동으로 맞습니다. 마우스를 움직�
 ```
 Grid Inventory.esp          (코인/주머니 + 가방 18종 폼 + 과적 처리 능력 2종 + UI 효과음)
 SKSE/Plugins/GridInventory.dll
-SKSE/Plugins/GridInventory_icons.pak      (바닐라+AE CC 전 아이템 아이콘 사전 캡처본)
 SKSE/Plugins/GridInventory_items.ini      (전 아이템 칸 크기·회전 튜닝값)
 SKSE/Plugins/GridInventory_categories.ini (카테고리 기본값 — 목록에 없는 아이템용)
 SKSE/Plugins/GridInventory_slots/         (장비 슬롯 실루엣)
@@ -49,11 +48,12 @@ meshes/, textures/, Sound/  (코인 모델·효과음)
 
 ## 첫 실행
 
-1. **바닐라·AE 크리에이션 클럽 아이템은 아이콘이 미리 동봉**되어 있어 캐싱
-   대기 없이 바로 보입니다. 모드 아이템만 처음 화면에 보일 때 캡처됩니다 —
-   격자 위 **'아이템' 라벨 옆에 "아이콘 캐싱 중… N"** 카운터가 표시됩니다.
+1. **아이콘은 내 게임에서 직접 찍어 만듭니다.** 아이템이 처음 화면에 보일 때
+   캡처해 저장하므로, 쓰고 있는 텍스처·메시 교체 모드가 아이콘에 그대로 나옵니다.
+   캡처하는 동안 격자 위 **'아이템' 라벨 옆에 "아이콘 캐싱 중… N"** 카운터가
+   표시됩니다(인벤토리 하나에 몇 초).
 2. **기본 언어는 영어**입니다. 설정 → 언어 → 한국어.
-3. (모드 아이템이 많다면 권장) 설정 → 아이콘 → **전체 사전 캐싱** — 인벤토리를
+3. (권장) 설정 → 아이콘 → **전체 사전 캐싱** — 인벤토리를
    열어 둔 동안 한 프레임에 하나씩 전 아이템을 미리 캡처합니다(창을 닫으면 저장 후 중단).
 
 ---
@@ -295,9 +295,9 @@ Inventory = EKWIPUNEK            왼쪽 키 이름은 그대로, 오른쪽만 �
   덮이지 않도록 `GridInventory_lang\`에서 따로 백업해 두세요.
 - 파피루스 스크립트 0개 — 스크립트 부하·세이브 잔재가 없습니다.
 - 자동 생성 파일(MO2는 Overwrite): `GridInventory_ui.ini`(설정·창 위치),
-  내보낸 프리셋 파일들.
-  동봉된 `_items.ini`·`_categories.ini`·`_icons.pak`는 게임 중 갱신됩니다
-  (EDIT 수정, 새 캡처) — 모드 업데이트 시 덮이므로 **내 튜닝은 프리셋으로
+  `GridInventory_icons.pak`(캡처한 아이콘), 내보낸 프리셋 파일들.
+  동봉된 `_items.ini`·`_categories.ini`는 게임 중 갱신됩니다
+  (EDIT 수정) — 모드 업데이트 시 덮이므로 **내 튜닝은 프리셋으로
   백업**하세요.
   로그: `문서\My Games\Skyrim Special Edition\SKSE\GridInventory.log`
 

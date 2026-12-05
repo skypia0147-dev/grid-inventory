@@ -36,7 +36,6 @@ Install the archive with your mod manager (MO2, Vortex). Contents:
 ```
 Grid Inventory.esp          (coin/pouch + 18 bag forms + 2 encumbrance abilities + UI sounds)
 SKSE/Plugins/GridInventory.dll
-SKSE/Plugins/GridInventory_icons.pak      (pre-captured icons for all vanilla + AE CC items)
 SKSE/Plugins/GridInventory_items.ini      (tuned footprint/rotation for every item)
 SKSE/Plugins/GridInventory_categories.ini (category defaults — for unlisted items)
 SKSE/Plugins/GridInventory_slots/         (equipment slot silhouettes)
@@ -50,12 +49,12 @@ first run — there is nothing to edit beforehand. Safe to add to an ongoing sav
 
 ## First run
 
-1. **Vanilla and AE Creation Club items come with icons pre-captured** — they
-   show instantly, no caching wait. Only modded items are captured as they first
-   become visible — a **"caching icons… N"** counter shows next to the **ITEMS
-   label** above the grid.
+1. **Icons are captured from your own game.** Each item is photographed the
+   first time it shows up and saved, so your texture and mesh replacers show in
+   the icons. While it works, a **"caching icons… N"** counter shows next to the
+   **ITEMS label** above the grid (a few seconds per inventory).
 2. The default language is English; other languages switch instantly in Settings.
-3. Recommended with many modded items: Settings → Icons → **Precache All** —
+3. Recommended: Settings → Icons → **Precache All** —
    captures every item in your load order, one per frame, while the inventory
    stays open (closing saves and stops).
 
@@ -320,9 +319,9 @@ The same notes are in that folder's `_README.txt`.
   translation you wrote — a mod update overwrites `GridInventory_lang\`.
 - Zero Papyrus scripts — no script load, nothing left in your save.
 - Generated files (MO2: Overwrite): `GridInventory_ui.ini` (settings & windows),
-  and any presets you export.
-  The bundled `_items.ini` / `_categories.ini` / `_icons.pak` are updated during
-  play (EDIT changes, new captures) — a mod update overwrites them, so **back up
+  `GridInventory_icons.pak` (captured icons), and any presets you export.
+  The bundled `_items.ini` / `_categories.ini` are updated during
+  play (EDIT changes) — a mod update overwrites them, so **back up
   your own tuning as a preset.**
   Log: `Documents\My Games\Skyrim Special Edition\SKSE\GridInventory.log`
 
