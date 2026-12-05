@@ -2269,38 +2269,53 @@ namespace
         }
         if (a_event.opening) {
             if (VanillaPassthrough("BARTER")) return false;
-            // BarterMenu::GetTargetRefHandle returns the PLAYER, not the
-            // merchant — the merchant is the dialogue partner.
-            RE::TESObjectREFR* ref = nullptr;
+            auto* const player = RE::PlayerCharacter::GetSingleton();
+            auto usable = [player](RE::TESObjectREFR* a_ref) {
+                return a_ref && a_ref != player ? a_ref : nullptr;
+            };
+            // ★★★The merchant is whoever the barter menu itself was opened
+            // for: BarterMenu::GetTargetRefHandle. Measured 1.6.7 on a shop
+            // opened by activation with no conversation at all (the Imperial
+            // Quartermaster of the military camps, galdasik): speaker and
+            // lastSpeaker were both empty, the handle named the quartermaster,
+            // and his gold was the menu's merchantGold. The 1.0.0 comment
+            // here said this handle returns the PLAYER; that was never
+            // measured, and trusting it is why such shops fell back to the
+            // vanilla screen.
+            //
+            // The dialogue partner is only the fallback now. A conversation
+            // is not proof of whom the shop belongs to -- lastSpeaker can
+            // still hold someone you talked to earlier when a script opens a
+            // different shop.
+            RE::TESObjectREFR* const target =
+                usable(HandleToRef(RE::BarterMenu::GetTargetRefHandle()));
+            RE::TESObjectREFR* speaker = nullptr;
             if (auto* mtm = RE::MenuTopicManager::GetSingleton()) {
-                if (auto sp = mtm->speaker.get()) ref = sp.get();
+                if (auto sp = mtm->speaker.get()) speaker = usable(sp.get());
                 // ★the dialogue may have closed a frame before the shop opened;
                 // the engine keeps the partner here for exactly that window
-                // ("the dialogue menu was closed but the NPC is still talking")
-                if (!ref) {
-                    if (auto sp = mtm->lastSpeaker.get()) ref = sp.get();
+                if (!speaker) {
+                    if (auto sp = mtm->lastSpeaker.get()) speaker = usable(sp.get());
                 }
             }
-            // ★★★AND IF WE STILL DO NOT KNOW WHO THE MERCHANT IS, WE STAND
-            // DOWN. This used to fall back to GetTargetRefHandle -- which the
-            // comment above already says is the PLAYER -- so a shop we could
-            // not identify was rendered with the player seated as the
-            // merchant: your own inventory on both sides of the window.
-            //
-            // Reported against Faction Camps, and the shape fits: a camp opens
-            // its shop from a script when you activate a tent, with no
-            // conversation at all, so there is no speaker to find. Vanilla
-            // merchants are always reached through dialogue, which is why this
-            // never showed up in testing.
-            //
-            // Standing down is the honest answer -- we cannot draw a shelf for
-            // a shop we cannot name. The vanilla barter screen opens instead
-            // and the trade works; only our grid is missing.
-            if (!ref || ref == RE::PlayerCharacter::GetSingleton()) {
-                logger::warn("[BARTER] no merchant identified (a script-opened "
-                             "shop?) -> leaving the vanilla menu up");
+            RE::TESObjectREFR* const ref = target ? target : speaker;
+            if (target && speaker && target != speaker) {
+                logger::info("[BARTER] menu target {:08X} differs from dialogue "
+                             "partner {:08X} -> using the menu target",
+                    target->GetFormID(), speaker->GetFormID());
+            }
+            // ★★If neither names a merchant we stand down: we cannot draw a
+            // shelf for a shop we cannot name, so the vanilla barter screen
+            // opens instead and the trade still works (1.4.1, Faction Camps:
+            // never seat the player as the merchant).
+            if (!ref) {
+                logger::warn("[BARTER] no merchant identified (menu target and "
+                             "dialogue partner both empty or the player) -> "
+                             "leaving the vanilla menu up");
                 return false;
             }
+            logger::debug("[BARTER] merchant {:08X} from {}", ref->GetFormID(),
+                ref == target ? "menu target" : "dialogue partner");
             FUI::LootBarter::Enter(FUI::LootBarter::Mode::kBarter, ref);
             if (auto* mq = RE::UIMessageQueue::GetSingleton()) {
                 mq->AddMessage(RE::BarterMenu::MENU_NAME,
