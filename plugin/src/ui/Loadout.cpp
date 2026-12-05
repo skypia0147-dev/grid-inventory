@@ -64,10 +64,10 @@ namespace FUI::Loadout
         {
             if (a_right != a_left || !a_right) return false;
             if (auto* w = a_right->As<RE::TESObjectWEAP>()) {
-                using WT = RE::WEAPON_TYPE;
-                const auto t = w->GetWeaponType();
-                return t == WT::kTwoHandSword || t == WT::kTwoHandAxe ||
-                       t == WT::kBow || t == WT::kCrossbow || t == WT::kStaff;
+                // ★(1.6.7) the record's equip slot, which is what the engine
+                // fills both hands from -- see Equip.cpp CollectEquipment
+                const auto* es = w->GetEquipSlot();
+                return es && es->GetFormID() == 0x13F44;   // BGSEquipSlot "BothHands"
             }
             return true;   // not a weapon and reported in both hands
         }

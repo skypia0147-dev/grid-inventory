@@ -368,10 +368,12 @@ namespace FUI::Equip
             bool twoHanded = false;
             if (right == left) {
                 if (auto* w = right ? right->As<RE::TESObjectWEAP>() : nullptr) {
-                    using WT = RE::WEAPON_TYPE;
-                    const auto t = w->GetWeaponType();
-                    twoHanded = t == WT::kTwoHandSword || t == WT::kTwoHandAxe ||
-                                t == WT::kBow || t == WT::kCrossbow || t == WT::kStaff;
+                    // ★(1.6.7) The engine fills both hands from the record's
+                    // equip slot (BothHands), so that is the test -- a list of
+                    // weapon types also called a STAFF two-handed, which hid
+                    // the left one of two identical staves.
+                    const auto* es = w->GetEquipSlot();
+                    twoHanded = es && es->GetFormID() == 0x13F44;   // BGSEquipSlot "BothHands"
                 } else {
                     twoHanded = true;   // not a weapon and reported in both hands
                 }
@@ -1576,14 +1578,20 @@ namespace FUI::Equip
             // ★So there is no ammo count to work out any more: the equip below
             // passes act.count like every other form.
 
-            // D4: a one-hander (or staff) dropped on the shield slot = left hand
+            // D4: a weapon that fits either hand, dropped on the shield slot =
+            // left hand.
+            // ★(1.6.7) "Fits either hand" is the record's EQUIP SLOT
+            // (EitherHand), the same field vanilla's inventory reads -- not a
+            // list of weapon types. The list named sword/dagger/axe/mace/staff,
+            // so a mod's one-hander on any other animation type (a Hand to Hand
+            // skill mod's weapon, Spitfire720) was quietly put in the right
+            // hand instead.
             const RE::BGSEquipSlot* slot = nullptr;
             if (act.slotId == "shieldL") {
                 if (auto* weap = obj->As<RE::TESObjectWEAP>()) {
-                    using WT = RE::WEAPON_TYPE;
-                    const auto wt = weap->GetWeaponType();
-                    if (wt == WT::kOneHandSword || wt == WT::kOneHandDagger ||
-                        wt == WT::kOneHandAxe || wt == WT::kOneHandMace || wt == WT::kStaff) {
+                    constexpr RE::FormID kEitherHand = 0x13F45;   // BGSEquipSlot "EitherHand"
+                    if (const auto* es = weap->GetEquipSlot();
+                        es && es->GetFormID() == kEitherHand) {
                         slot = RE::TESForm::LookupByID<RE::BGSEquipSlot>(0x13F43);
                     }
                 }
