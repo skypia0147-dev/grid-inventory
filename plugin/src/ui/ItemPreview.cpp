@@ -282,39 +282,9 @@ namespace FUI
         // tiny compared to the sphere, not larger than it, so the scaling
         // clamped to 1.00 on every single item and changed nothing. Whatever
         // makes armour ignore its angle, it is not the light's reach.
-        // ★★★THE CAPTURE INHERITS THE WORLD'S SKY, AND IT CANNOT BE STOPPED
-        // FROM HERE. Skyrim lights a menu item with the menu lamp AND the
-        // scene's directional ambient. That ambient is the sky where the
-        // PLAYER stands: measured in game, its level term reads 0.85 outdoors
-        // at noon against 0.074 in a dark interior, and icons captured under
-        // the two differ by 1.8x. Precache in a cave and the whole set comes
-        // out dark; the shipped pak was made outdoors, so an icon captured
-        // indoors later does not match the ones beside it.
-        //
-        // Overriding BSShaderManager::State::directionalAmbientTransform DOES
-        // fix the icons -- measured, 1.00x against the shipped pak from a dark
-        // interior. It was removed anyway, because three things are all true
-        // at once and together they leave no way to do it invisibly:
-        //   1. the ambient is ONE GLOBAL. ShadowSceneNode -- the per-scene
-        //      object -- carries lights, fog and a portal graph, but no
-        //      ambient, so a separate scene cannot have a separate sky.
-        //   2. the WORLD RENDERS BEFORE THE CAPTURE (Tick -> world -> 
-        //      PostDisplay), so anything written early enough for the capture
-        //      lights the world the player is looking at.
-        //   3. writing it LATE, on the line before inv->Render(), reaches
-        //      nothing: the frame's shader constants are already uploaded.
-        //      Tried and measured -- the icons stayed dark.
-        // Gating the override on "only while the icon queue is busy" was
-        // tried too; with a cold cache the queue is busy for as long as the
-        // inventory is open, so the world simply brightened on open.
-        //
-        // WHAT TO DO INSTEAD: precache OUTDOORS IN DAYLIGHT. That is what the
-        // shipped pak was made under, and it is why the shipped icons are
-        // consistent. The one lever that is ours alone is the menu LAMP
-        // (per-scene, no world effect) -- driving it hard enough to swamp the
-        // ambient would even out the level, but it is a directional light
-        // standing in for fill, so the shading hardens and it needs tuning
-        // rounds in game. Left undone deliberately.
+        // The lamp is only half of a capture's light; the other half is the
+        // scene's directional ambient, which is the sky where the player
+        // stands. CaptureAmbient (below) pins that half for the capture draws.
         void PlaceLight(float a_azOff, float a_elOff)
         {
             const float az = (kBaseAzDeg + a_azOff) * kDeg2Rad;
@@ -357,6 +327,204 @@ namespace FUI
             g_probe = {};
             SKSE::log::info("[LIGHT]light restored");
         }
+
+        // ★★★THE CAPTURE INHERITS THE WORLD'S SKY -- UNLESS WE HAND IT ONE.
+        // Skyrim lights a menu item with the menu lamp AND the scene's
+        // directional ambient, and that ambient is the sky where the PLAYER
+        // stands. Measured 1.6.7 (Community Shaders 1.7.3): the ambient level
+        // reads 0.87 at Riverwood noon and 0.15 in Bleak Falls Temple, and the
+        // ambient is ~45% of an icon's light outdoors against ~14% in the
+        // dungeon. So an icon captured on pickup in a dungeon or at night came
+        // out darker than the shipped set, which was made outdoors.
+        //
+        // The fix pins the ambient for the capture draws ONLY. The world has
+        // already been drawn when the capture runs (it renders at the end of
+        // the frame), and the original values go back on the next line after
+        // the capture, so the world the player sees never takes the pinned
+        // sky. (An earlier attempt wrote the engine's ambient for the whole
+        // frame while the icon queue was busy -- that lit the world too, and
+        // is why this used to read "it cannot be stopped from here".)
+        //
+        // Two places carry the ambient into the shader, one per shader set:
+        //   Community Shaders: its shared constant buffer at PS b5
+        //       (SharedData: DirectionalAmbient at 400, AmbientSH at 656),
+        //       filled once per frame and REBOUND on every draw -- binding a
+        //       buffer of our own was measured to be thrown away, so the
+        //       CONTENTS are rewritten (Map WRITE_DISCARD: the world's draws
+        //       keep the copy they were given) and written back after.
+        //       Measured: the capture's brightness follows the edit (ambient
+        //       x0 -> 0.55x, x2 -> 1.45x outdoors) and the buffer reads back
+        //       byte-identical afterwards.
+        //   Vanilla shaders: BSShaderManager::State::directionalAmbientTransform,
+        //       which the lighting shader takes per draw. Written before the
+        //       capture and put back after. Under CS this write measured no
+        //       effect at all, as expected.
+        //       NOT YET MEASURED WITHOUT CS.
+        // The b5 rewrite only happens when the buffer proves it is the layout
+        // we know: its DirectionalAmbient must equal the engine's own value
+        // and its first SH term must be that value's level times 2*sqrt(pi)
+        // (how CS derives it). A future CS that moves things fails the check,
+        // the buffer is left alone, and the capture simply runs as before.
+        //
+        // The reference sky is Riverwood at 12:00, read off the same buffer.
+        class CaptureAmbient
+        {
+        public:
+            void Begin(ID3D11Device* a_dev, ID3D11DeviceContext* a_ctx)
+            {
+                End(a_ctx);   // never stack two
+                auto& st = RE::BSShaderManager::State::GetSingleton();
+                m_cpuSaved = st.directionalAmbientTransform;
+                m_cpuSet = true;
+                WriteRef(st.directionalAmbientTransform);
+                BeginCS(a_dev, a_ctx);
+            }
+
+            void End(ID3D11DeviceContext* a_ctx)
+            {
+                if (m_cpuSet) {
+                    RE::BSShaderManager::State::GetSingleton().directionalAmbientTransform = m_cpuSaved;
+                    m_cpuSet = false;
+                }
+                if (m_cs) {
+                    Put(a_ctx, m_cs, m_csSaved);
+                    m_cs->Release();
+                    m_cs = nullptr;
+                }
+            }
+
+        private:
+            static constexpr std::size_t kOffDirAmbient = 400;   // row_major float3x4
+            static constexpr std::size_t kOffAmbientSH  = 656;   // float4 R, G, B
+            // Riverwood 12:00, CS 1.7.3 -- rows are (x, y, z, level)
+            static constexpr float kRefDirAmb[3][4] = {
+                { 0.0f, 0.0f, -0.218f, 0.869f },
+                { 0.0f, 0.0f, -0.178f, 0.882f },
+                { 0.0f, 0.0f, -0.135f, 0.896f },
+            };
+            static constexpr float kRefSH[3][4] = {
+                { 3.079f, 0.0f, -0.445f, 0.0f },
+                { 3.126f, 0.0f, -0.365f, 0.0f },
+                { 3.177f, 0.0f, -0.277f, 0.0f },
+            };
+            static constexpr float kSH0PerLevel = 3.5449077f;   // 2*sqrt(pi)
+
+            static void WriteRef(RE::NiTransform& a_t)
+            {
+                for (int i = 0; i < 3; ++i) {
+                    for (int j = 0; j < 3; ++j) a_t.rotate.entry[i][j] = kRefDirAmb[i][j];
+                }
+                a_t.translate = { kRefDirAmb[0][3], kRefDirAmb[1][3], kRefDirAmb[2][3] };
+            }
+
+            static bool Put(ID3D11DeviceContext* a_ctx, ID3D11Buffer* a_buf,
+                            const std::vector<std::uint8_t>& a_bytes)
+            {
+                D3D11_MAPPED_SUBRESOURCE m{};
+                if (FAILED(a_ctx->Map(a_buf, 0, D3D11_MAP_WRITE_DISCARD, 0, &m))) return false;
+                std::memcpy(m.pData, a_bytes.data(), a_bytes.size());
+                a_ctx->Unmap(a_buf, 0);
+                return true;
+            }
+
+            bool Read(ID3D11Device* a_dev, ID3D11DeviceContext* a_ctx, ID3D11Buffer* a_buf,
+                      UINT a_size)
+            {
+                if (!m_stage || m_stageSize != a_size) {
+                    if (m_stage) m_stage->Release();
+                    m_stage = nullptr;
+                    D3D11_BUFFER_DESC s{};
+                    s.ByteWidth = a_size;
+                    s.Usage = D3D11_USAGE_STAGING;
+                    s.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+                    if (FAILED(a_dev->CreateBuffer(&s, nullptr, &m_stage)) || !m_stage) return false;
+                    m_stageSize = a_size;
+                }
+                a_ctx->CopyResource(m_stage, a_buf);
+                D3D11_MAPPED_SUBRESOURCE m{};
+                if (FAILED(a_ctx->Map(m_stage, 0, D3D11_MAP_READ, 0, &m))) return false;
+                const auto* p = static_cast<const std::uint8_t*>(m.pData);
+                m_csSaved.assign(p, p + a_size);
+                a_ctx->Unmap(m_stage, 0);
+                return true;
+            }
+
+            float At(std::size_t a_off) const
+            {
+                float f;
+                std::memcpy(&f, m_csSaved.data() + a_off, 4);
+                return f;
+            }
+
+            void BeginCS(ID3D11Device* a_dev, ID3D11DeviceContext* a_ctx)
+            {
+                if (!a_dev || !a_ctx) return;
+                ID3D11Buffer* b5 = nullptr;
+                a_ctx->PSGetConstantBuffers(5, 1, &b5);   // AddRef
+                if (!b5) return;                          // no CS: vanilla path only
+                D3D11_BUFFER_DESC d{};
+                b5->GetDesc(&d);
+                const bool shape = d.Usage == D3D11_USAGE_DYNAMIC &&
+                                   (d.CPUAccessFlags & D3D11_CPU_ACCESS_WRITE) &&
+                                   d.ByteWidth >= kOffAmbientSH + 48;
+                const auto t0 = std::chrono::steady_clock::now();
+                const bool read = shape && Read(a_dev, a_ctx, b5, d.ByteWidth);
+                const auto readUs = std::chrono::duration_cast<std::chrono::microseconds>(
+                    std::chrono::steady_clock::now() - t0).count();
+                if (!read || !Recognised()) {
+                    if (!m_warned) {
+                        m_warned = true;
+                        SKSE::log::warn("[AMBIENT] PS b5 ({} bytes) is not a layout we know -- "
+                                        "icons keep the world's ambient", d.ByteWidth);
+                    }
+                    b5->Release();
+                    return;
+                }
+                std::vector<std::uint8_t> mod = m_csSaved;
+                std::memcpy(mod.data() + kOffDirAmbient, kRefDirAmb, sizeof(kRefDirAmb));
+                std::memcpy(mod.data() + kOffAmbientSH, kRefSH, sizeof(kRefSH));
+                if (!Put(a_ctx, b5, mod)) {
+                    b5->Release();
+                    return;
+                }
+                m_cs = b5;   // keeps the reference until End
+                if (!m_told) {
+                    m_told = true;
+                    SKSE::log::info("[AMBIENT] capture ambient pinned through PS b5 "
+                                    "({} bytes); world level {:.3f} -> {:.3f}, readback {} us",
+                        d.ByteWidth, m_cpuSaved.translate.x, kRefDirAmb[0][3], readUs);
+                }
+            }
+
+            // b5 must hold the engine's own ambient, and CS's SH derived from it
+            bool Recognised() const
+            {
+                const auto& t = m_cpuSaved;
+                const float lvl[3] = { t.translate.x, t.translate.y, t.translate.z };
+                for (int i = 0; i < 3; ++i) {
+                    const std::size_t o = kOffDirAmbient + static_cast<std::size_t>(i) * 16;
+                    for (int j = 0; j < 3; ++j) {
+                        if (std::fabs(At(o + static_cast<std::size_t>(j) * 4) - t.rotate.entry[i][j]) > 1e-4f)
+                            return false;
+                    }
+                    if (std::fabs(At(o + 12) - lvl[i]) > 1e-4f) return false;
+                    const float sh0 = At(kOffAmbientSH + static_cast<std::size_t>(i) * 16);
+                    if (std::fabs(sh0 - lvl[i] * kSH0PerLevel) > 0.02f + 0.02f * std::fabs(sh0))
+                        return false;
+                }
+                return true;
+            }
+
+            RE::NiTransform           m_cpuSaved{};
+            bool                      m_cpuSet = false;
+            ID3D11Buffer*             m_cs = nullptr;
+            std::vector<std::uint8_t> m_csSaved;
+            ID3D11Buffer*             m_stage = nullptr;
+            UINT                      m_stageSize = 0;
+            bool                      m_warned = false;
+            bool                      m_told = false;
+        };
+        CaptureAmbient g_captureAmbient;
     }
 
 
@@ -1594,8 +1762,9 @@ namespace FUI
         // Step 3 (render): the engine paints the model into the bound surface.
         // Any overspill beyond the capture rect is erased by the full-frame
         // restore in Step 5, so nothing is ever visible on screen.
-        // ★DO NOT SET THE SCENE AMBIENT HERE -- measured, it reaches nothing
-        // this late in the frame. See the note above PlaceLight.
+        // ★The world is already drawn: pin the sky for these draws only (see
+        // CaptureAmbient), and put it back before anything else renders.
+        g_captureAmbient.Begin(reinterpret_cast<ID3D11Device*>(data->forwarder), context);
         inv->Render();
 
         // Step 4 (capture): copy backbuffer rect → top-left of our texture.
@@ -1616,6 +1785,7 @@ namespace FUI
             inv->Render();
             context->CopySubresourceRegion(m_dstTexB, 0, 0, 0, 0, srcTex, 0, &box);
         }
+        g_captureAmbient.End(context);
 
         // Diagnostic probe (first few captures with a loaded model): read the
         // captured rect back and count pixels that differ from the painted
