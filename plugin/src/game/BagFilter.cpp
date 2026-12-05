@@ -21,15 +21,31 @@ namespace FUI::BagFilter
         // from the filter means no merchant table to maintain and mod-added
         // shops are covered for free (their vendorSellBuyList carries the same
         // vanilla keywords, because merchants need them to trade at all).
-        constexpr const char* kDefaults = R"(
-alchemy = cat:ingredient, vendor:VendorItemIngredient
-soulgem = cat:soulgem, vendor:VendorItemSoulGem
-potion  = cat:potion, cat:poison, vendor:VendorItemPotion
-key     = cat:key, kwd:VendorItemKey, frm:Skyrim.esm|0x00000A, vendor:VendorItemClutter
-ore     = cat:misc_ore, cat:misc_ingot, vendor:VendorItemOreIngot
-hide    = cat:misc_hide, kwd:VendorItemAnimalPart, vendor:VendorItemAnimalHide
-book    = cat:book, cat:book_note, cat:book_skill, cat:book_spell, cat:scroll, vendor:VendorItemClutter
-)";
+        //
+        // ★(1.6.7) A built-in filter's RULE and its PLAYER-FACING NAME are one
+        // row. They used to be two tables -- these rules here, a name lookup
+        // in DisplayName() below -- and `book` joined the first without the
+        // second, so the book bag's tooltip read "book 분류만..." with the
+        // internal id wedged into the Korean sentence (Cunoyu). A built-in
+        // filter cannot be added now without saying what it is called.
+        struct Builtin
+        {
+            const char* id;
+            Lang::Str   name;
+            const char* terms;
+        };
+        constexpr Builtin kBuiltins[] = {
+            { "alchemy", Lang::Str::FilterAlchemy, "cat:ingredient, vendor:VendorItemIngredient" },
+            { "soulgem", Lang::Str::FilterSoulGem, "cat:soulgem, vendor:VendorItemSoulGem" },
+            { "potion",  Lang::Str::FilterPotion,  "cat:potion, cat:poison, vendor:VendorItemPotion" },
+            { "key",     Lang::Str::FilterKey,
+              "cat:key, kwd:VendorItemKey, frm:Skyrim.esm|0x00000A, vendor:VendorItemClutter" },
+            { "ore",     Lang::Str::FilterOre,     "cat:misc_ore, cat:misc_ingot, vendor:VendorItemOreIngot" },
+            { "hide",    Lang::Str::FilterHide,
+              "cat:misc_hide, kwd:VendorItemAnimalPart, vendor:VendorItemAnimalHide" },
+            { "book",    Lang::Str::FilterBook,
+              "cat:book, cat:book_note, cat:book_skill, cat:book_spell, cat:scroll, vendor:VendorItemClutter" },
+        };
         // ★The ore pouch names BOTH ore categories. Splitting misc_ingot out of
         // misc_ore silently narrowed this rule — the pouch kept its name and
         // its icon and simply stopped taking ingots. Any future category split
@@ -182,7 +198,11 @@ book    = cat:book, cat:book_note, cat:book_skill, cat:book_spell, cat:scroll, v
             ParseInto(in, "ini");
         }
         if (g_rules.empty()) {
-            std::istringstream in{ std::string(kDefaults) };
+            std::string text;
+            for (const auto& b : kBuiltins) {
+                text.append(b.id).append(" = ").append(b.terms).push_back('\n');
+            }
+            std::istringstream in{ text };
             ParseInto(in, "built-in");
         }
         SKSE::log::info("[BAGFILTER] {} filter(s) active", g_rules.size());
@@ -225,17 +245,8 @@ book    = cat:book, cat:book_note, cat:book_skill, cat:book_spell, cat:scroll, v
         // A filter someone adds in the ini has no string of its own and still
         // falls back to its id, which is the best that can be said about a name
         // we have never seen.
-        struct Row { const char* id; Lang::Str key; };
-        static constexpr Row kRows[] = {
-            { "alchemy", Lang::Str::FilterAlchemy },
-            { "ore",     Lang::Str::FilterOre },
-            { "hide",    Lang::Str::FilterHide },
-            { "potion",  Lang::Str::FilterPotion },
-            { "soulgem", Lang::Str::FilterSoulGem },
-            { "key",     Lang::Str::FilterKey },
-        };
-        for (const auto& r : kRows) {
-            if (a_filter == r.id) return Lang::T(r.key);
+        for (const auto& b : kBuiltins) {
+            if (a_filter == b.id) return Lang::T(b.name);
         }
         return a_filter.c_str();
     }

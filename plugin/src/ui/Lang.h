@@ -190,6 +190,7 @@ namespace FUI::Lang
         X(FilterPotion, "potions and poisons")                                                              \
         X(FilterSoulGem, "soul gems")                                                                       \
         X(FilterKey, "keys and lockpicks")                                                                  \
+        X(FilterBook, "books and scrolls")   /* (1.6.7) the book bag printed its raw id */                  \
         X(TrashFavConfirm, "Trash this favorited item?")                                                    \
         X(TrashGoldBlocked, "Gold can't be trashed - drop it outside instead")                              \
         X(TrashBagBlocked, "Empty the bag before trashing it")                                              \
