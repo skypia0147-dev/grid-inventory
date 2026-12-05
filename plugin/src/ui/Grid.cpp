@@ -12825,9 +12825,17 @@ std::function<void(RE::TESBoundObject*, int, RE::ExtraDataList*)> g_dropWorld;
         // 25") and none of the two lines the game itself shows.
         // Once per tooltip, not once per effect line — the answer cannot change
         // between two lines of the same card.
+        // ★(1.6.7) DESCRIBED EFFECTS ONLY, on every card. Vanilla's item card
+        // prints an effect's description and nothing else: an effect with no
+        // description is plumbing (a script hook, a follow-up, a marker), and
+        // its NAME is whatever the author typed into a field no player was
+        // meant to read. The old name fallback was patched shut one card at a
+        // time -- tomes and scrolls in 1.6.5, staves in 1.6.6 -- and each
+        // patch left the next card to be reported: Redwater Skooma printed
+        // "DLC1RedwaterSkoomaScriptEffect" under its stamina line (Cunoyu).
+        // With no fallback there is no card left for it to leak onto.
         const bool survivalOn = SurvivalModeOn();
-        auto effectLine = [&](RE::Effect* a_e, const ImVec4& a_col,
-                              bool a_descOnly = false) {
+        auto effectLine = [&](RE::Effect* a_e, const ImVec4& a_col) {
             auto* base = a_e ? a_e->baseEffect : nullptr;
             if (!base) return;
             // The engine hides these from every item card and the magic menu:
@@ -12842,55 +12850,24 @@ std::function<void(RE::TESBoundObject*, int, RE::ExtraDataList*)> g_dropWorld;
             const std::uint32_t dur  = a_e->GetDuration();
             const std::uint32_t area = a_e->GetArea();
 
-            std::string line;
-            // ★★HAD a description is a different question from what is LEFT of
-            // one, and the two branches keep them apart. A Survival-only
-            // description resolves to nothing once its block is dropped, and
-            // vanilla then prints no line at all -- so this branch returns
-            // rather than falling through and inventing "Restore Hunger 2".
-            // The name form below is for effects that never had a description.
-            // ★if/else, not a flag: a `hadDesc` bool mirrored which branch had
-            // been taken, and a mirror is a second thing to keep true.
             const char* const desc = base->magicItemDescription.c_str();
-            if (desc && *desc) {
-                line = desc;
-                char v[32];
-                std::snprintf(v, sizeof(v), "%.0f", mag);
-                FillTag(line, "<mag>", v);
-                std::snprintf(v, sizeof(v), "%u", dur);
-                FillTag(line, "<dur>", v);
-                std::snprintf(v, sizeof(v), "%u", area);
-                FillTag(line, "<area>", v);
-                // ★After the tags, so a <mag> INSIDE a kept block is already a
-                // number by the time the block is unwrapped.
-                StripSurvivalBlocks(line, survivalOn);
-                UnwrapNumericTags(line);
-                TrimInPlace(line);
-                if (line.empty()) return;   // resolved to nothing: vanilla shows none
-            } else {
-                // ★A spell's undescribed effects are its plumbing -- the
-                // reanimate follow-up, the spider touch's poison tick, a ward's
-                // shield value -- and vanilla's tome card prints none of them.
-                // Spelling them out by name put lines on the card the game
-                // never shows (Cunoyu, compared against vanilla with the magic
-                // mods off).
-                if (a_descOnly) return;
-                // No description (common on crafted and mod-added effects):
-                // fall back to the old "Name 50 (10s)" form.
-                const char* n = base->GetName();
-                if (!n || !*n) return;
-                char b[160];
-                if (mag > 0.0f && dur > 0) {
-                    std::snprintf(b, sizeof(b), "%s %.0f (%us)", n, mag, dur);
-                } else if (mag > 0.0f) {
-                    std::snprintf(b, sizeof(b), "%s %.0f", n, mag);
-                } else if (dur > 0) {
-                    std::snprintf(b, sizeof(b), "%s (%us)", n, dur);
-                } else {
-                    std::snprintf(b, sizeof(b), "%s", n);
-                }
-                line = b;
-            }
+            if (!desc || !*desc) return;   // no description: vanilla shows none
+            std::string line = desc;
+            char v[32];
+            std::snprintf(v, sizeof(v), "%.0f", mag);
+            FillTag(line, "<mag>", v);
+            std::snprintf(v, sizeof(v), "%u", dur);
+            FillTag(line, "<dur>", v);
+            std::snprintf(v, sizeof(v), "%u", area);
+            FillTag(line, "<area>", v);
+            // ★After the tags, so a <mag> INSIDE a kept block is already a
+            // number by the time the block is unwrapped.
+            StripSurvivalBlocks(line, survivalOn);
+            UnwrapNumericTags(line);
+            TrimInPlace(line);
+            // A Survival-only description resolves to nothing once its block is
+            // dropped, and vanilla then prints no line at all.
+            if (line.empty()) return;
             // Descriptions are sentences — wrap them at the same width as the
             // flavour text below rather than stretching the tooltip.
             ImGui::PushTextWrapPos(300.0f * Theme::Scale());
@@ -13071,12 +13048,10 @@ std::function<void(RE::TESBoundObject*, int, RE::ExtraDataList*)> g_dropWorld;
                 }
             }
             if (magic) {
-                // a scroll carries a spell, plumbing and all -- the tome's rule
-                const bool descOnly = magic->Is(RE::FormType::Scroll);
                 std::uint16_t bit = 1;
                 for (auto* e : magic->effects) {
                     if (known & bit) {
-                        effectLine(e, Theme::TipBody(), descOnly);
+                        effectLine(e, Theme::TipBody());
                     } else {
                         // ★An unknown effect keeps its PLACE. Vanilla's item
                         // card simply omits it, which left a freshly picked
@@ -13129,7 +13104,7 @@ std::function<void(RE::TESBoundObject*, int, RE::ExtraDataList*)> g_dropWorld;
                 // already renders one the way vanilla does -- tags filled,
                 // hidden helpers skipped.
                 for (auto* e : spell->effects) {
-                    effectLine(e, Theme::TipBody(), /*descOnly=*/true);
+                    effectLine(e, Theme::TipBody());
                 }
             }
         }
@@ -13163,17 +13138,7 @@ std::function<void(RE::TESBoundObject*, int, RE::ExtraDataList*)> g_dropWorld;
                 }
             }
             if (ench) {
-                // ★(1.6.6) A STAFF'S enchantment is a spell, plumbing and all,
-                // so it takes the tome's rule: described effects only. 1.6.5
-                // gave tomes and scrolls that rule and left the staff out, and
-                // the same reporter came back with the same lines on a staff
-                // ("Reanimate Secondary Effects" under a reanimation staff,
-                // Cunoyu). Weapon on-hit and armour enchantments keep the
-                // fallback -- a mod's effect with no description still needs
-                // a line there.
-                const auto* weap = a_obj->As<RE::TESObjectWEAP>();
-                const bool  staffSpell = weap && weap->IsStaff();
-                for (auto* e : ench->effects) effectLine(e, Theme::TipGood(), staffSpell);
+                for (auto* e : ench->effects) effectLine(e, Theme::TipGood());
                 // charge (weapons drain per hit; armour enchants don't)
                 if (a_obj->Is(RE::FormType::Weapon) && maxCharge > 0) {
                     float cur = static_cast<float>(maxCharge);
