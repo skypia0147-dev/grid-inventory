@@ -11531,6 +11531,32 @@ std::function<void(RE::TESBoundObject*, int, RE::ExtraDataList*)> g_dropWorld;
             // one bracketed marker and nothing else -- "<Cool graphic>"
             if (t.front() == '<' && t.back() == '>' &&
                 t.find('>') == t.size() - 1) {
+                // ★★(1.6.7) ...BUT A FORMATTING TAG IS NOT A MARKER. Legacy of
+                // the Dragonborn rewrites every treasure map as a note whose
+                // whole text is " <p>": the map is the note model's TEXTURE,
+                // and the page is how you see it. "<p>" passed all three marker
+                // conditions, so the map answered "nothing to read" and the
+                // inventory closed (Treasure Map IX, galdasik -- reproduced
+                // against LegacyoftheDragonborn.esm's DBM_dunTreasMapBrokenHelm).
+                // A marker is a NAME in brackets; markup is one of the tags the
+                // book page itself understands.
+                size_t n = 1;
+                if (n < t.size() && t[n] == '/') ++n;
+                std::string tag;
+                while (n < t.size() && std::isalpha(static_cast<unsigned char>(t[n]))) {
+                    tag.push_back(static_cast<char>(
+                        std::tolower(static_cast<unsigned char>(t[n]))));
+                    ++n;
+                }
+                const bool tagEnds = n < t.size() && (t[n] == '>' || t[n] == '/' ||
+                                                      std::isspace(static_cast<unsigned char>(t[n])));
+                static constexpr std::string_view kMarkup[] = {
+                    "p", "br", "font", "b", "i", "u", "div", "span", "a",
+                    "li", "ul", "textformat",
+                };
+                for (auto m : kMarkup) {
+                    if (tagEnds && tag == m) return true;
+                }
                 return false;
             }
             return true;
