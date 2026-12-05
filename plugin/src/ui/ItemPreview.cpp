@@ -358,8 +358,9 @@ namespace FUI
         //   Vanilla shaders: BSShaderManager::State::directionalAmbientTransform,
         //       which the lighting shader takes per draw. Written before the
         //       capture and put back after. Under CS this write measured no
-        //       effect at all, as expected.
-        //       NOT YET MEASURED WITHOUT CS.
+        //       effect at all, as expected. Measured with CS switched off:
+        //       dungeon / noon brightness 0.52~0.63x before this, 0.99~1.01x
+        //       with it (same nine items).
         // The b5 rewrite only happens when the buffer proves it is the layout
         // we know: its DirectionalAmbient must equal the engine's own value
         // and its first SH term must be that value's level times 2*sqrt(pi)
