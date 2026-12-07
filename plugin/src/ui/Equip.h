@@ -6,6 +6,35 @@
 
 namespace FUI::Equip
 {
+    // ★★The four vanilla BGSEquipSlot records (Skyrim.esm), named ONCE here.
+    // 1.6.7 wrote these numbers inline at each use and swapped EitherHand and
+    // BothHands, so the doll / loadout "one item in both hands" test read a
+    // pair of identical one-handers as a two-hander. CommonLibSSE.natvis
+    // carries the same table (right 42, left 43, either 44, both 45).
+    // ★Weapons never carry EitherHand: measured in game, Skyrim.esm one-handers
+    // are RightHand and two-handers / bows are BothHands. "Fits in one hand"
+    // is therefore "not BothHands" (Equip.cpp, the shield-slot drop).
+    namespace Slot
+    {
+        inline constexpr RE::FormID kRightHand = 0x13F42;
+        inline constexpr RE::FormID kLeftHand = 0x13F43;
+        inline constexpr RE::FormID kEitherHand = 0x13F44;
+        inline constexpr RE::FormID kBothHands = 0x13F45;
+    }
+
+    // The weapon record's own equip slot is a_slot (no slot = no).
+    [[nodiscard]] inline bool WeaponSlotIs(const RE::TESObjectWEAP* a_weap, RE::FormID a_slot)
+    {
+        const auto* es = a_weap ? a_weap->GetEquipSlot() : nullptr;
+        return es && es->GetFormID() == a_slot;
+    }
+
+    // The engine's left-hand slot, for ActorEquipManager calls.
+    [[nodiscard]] inline const RE::BGSEquipSlot* LeftHandSlot()
+    {
+        return RE::TESForm::LookupByID<RE::BGSEquipSlot>(Slot::kLeftHand);
+    }
+
     // B-5 (PLAN_B §2-D): equipment doll. Slot strip (circlet + 4 accessories)
     // over a 3x4 doll; worn items render their cached icons; right-click
     // unequips; the carried item can be dropped on a slot to equip (C6/D4).

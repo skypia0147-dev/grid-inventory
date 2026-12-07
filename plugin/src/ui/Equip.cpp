@@ -372,8 +372,7 @@ namespace FUI::Equip
                     // equip slot (BothHands), so that is the test -- a list of
                     // weapon types also called a STAFF two-handed, which hid
                     // the left one of two identical staves.
-                    const auto* es = w->GetEquipSlot();
-                    twoHanded = es && es->GetFormID() == 0x13F44;   // BGSEquipSlot "BothHands"
+                    twoHanded = WeaponSlotIs(w, Slot::kBothHands);
                 } else {
                     twoHanded = true;   // not a weapon and reported in both hands
                 }
@@ -1329,9 +1328,7 @@ namespace FUI::Equip
                 // GI53: name the HAND too (worn-unit identity needs it), and
                 // hand the engine the left-hand slot so identical copies in
                 // both hands cannot resolve to the wrong side.
-                const RE::BGSEquipSlot* unSlot = act.hand == 2
-                    ? RE::TESForm::LookupByID<RE::BGSEquipSlot>(0x13F43)
-                    : nullptr;
+                const RE::BGSEquipSlot* unSlot = act.hand == 2 ? LeftHandSlot() : nullptr;
                 // ★★★A QUIVER COMES OFF WHOLE, AND IT IS NOW MADE OF SEVERAL
                 // LISTS. Merging a tile into the quiver leaves the engine
                 // holding TWO worn lists of the same arrow (that is what a
@@ -1578,22 +1575,24 @@ namespace FUI::Equip
             // ★So there is no ammo count to work out any more: the equip below
             // passes act.count like every other form.
 
-            // D4: a weapon that fits either hand, dropped on the shield slot =
+            // D4: a weapon that fits in one hand, dropped on the shield slot =
             // left hand.
-            // ★(1.6.7) "Fits either hand" is the record's EQUIP SLOT
-            // (EitherHand), the same field vanilla's inventory reads -- not a
-            // list of weapon types. The list named sword/dagger/axe/mace/staff,
-            // so a mod's one-hander on any other animation type (a Hand to Hand
-            // skill mod's weapon, Spitfire720) was quietly put in the right
-            // hand instead.
+            // ★"Fits in one hand" is the record's equip slot NOT being
+            // BothHands -- not a list of weapon types (the list named
+            // sword/dagger/axe/mace/staff, so a mod's one-hander on any other
+            // animation type, a Hand to Hand skill mod's weapon, Spitfire720,
+            // went to the right hand).
+            // ★★And not "== EitherHand" either, which is what 1.6.7 shipped:
+            // vanilla gives NO weapon that slot. Measured in game, Skyrim.esm
+            // records every one-hander (dagger, sword, war axe, mace) as
+            // RightHand 0x13F42 and every greatsword, battleaxe and bow as
+            // BothHands 0x13F45 -- so the EitherHand test refused every
+            // one-hander and a drop on the left swapped the right hand instead.
             const RE::BGSEquipSlot* slot = nullptr;
             if (act.slotId == "shieldL") {
-                if (auto* weap = obj->As<RE::TESObjectWEAP>()) {
-                    constexpr RE::FormID kEitherHand = 0x13F45;   // BGSEquipSlot "EitherHand"
-                    if (const auto* es = weap->GetEquipSlot();
-                        es && es->GetFormID() == kEitherHand) {
-                        slot = RE::TESForm::LookupByID<RE::BGSEquipSlot>(0x13F43);
-                    }
+                if (auto* weap = obj->As<RE::TESObjectWEAP>();
+                    weap && !WeaponSlotIs(weap, Slot::kBothHands)) {
+                    slot = LeftHandSlot();
                 }
             }
 

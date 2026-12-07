@@ -1801,9 +1801,7 @@ namespace FUI::LootBarter
                 const int have = HeldCount(a_actor, a_obj);
                 if (have <= 0) break;
                 const int n = (std::min)(s.units, have);
-                const auto* slot = s.hand == 2
-                    ? RE::TESForm::LookupByID<RE::BGSEquipSlot>(0x13F43)   // LeftHand
-                    : nullptr;
+                const auto* slot = s.hand == 2 ? Equip::LeftHandSlot() : nullptr;
                 // ★NAME THE UNIT THAT CAME OFF. Resolved here rather than
                 // carried, because an ExtraDataList* must never outlive the
                 // frame it was fetched in -- the identity travels, the pointer

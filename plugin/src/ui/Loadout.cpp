@@ -45,7 +45,6 @@ namespace FUI::Loadout
         bool g_activeStale = false;
         bool g_switching = false;   // DoSwitch is mid-strip; do not re-read
 
-        constexpr RE::FormID kLeftHandSlot = 0x13F43;   // BGSEquipSlot "LeftHand"
         constexpr RE::FormID kGold001 = 0x0000000F;
         constexpr int        kCostStep = 5000;
 
@@ -66,8 +65,7 @@ namespace FUI::Loadout
             if (auto* w = a_right->As<RE::TESObjectWEAP>()) {
                 // ★(1.6.7) the record's equip slot, which is what the engine
                 // fills both hands from -- see Equip.cpp CollectEquipment
-                const auto* es = w->GetEquipSlot();
-                return es && es->GetFormID() == 0x13F44;   // BGSEquipSlot "BothHands"
+                return Equip::WeaponSlotIs(w, Equip::Slot::kBothHands);
             }
             return true;   // not a weapon and reported in both hands
         }
@@ -214,7 +212,7 @@ namespace FUI::Loadout
                 if (!f) return;
                 if (auto* b = f->As<RE::TESBoundObject>()) {
                     const RE::BGSEquipSlot* slot =
-                        hand == 2 ? RE::TESForm::LookupByID<RE::BGSEquipSlot>(kLeftHandSlot)
+                        hand == 2 ? Equip::LeftHandSlot()
                                   : nullptr;
                     a_em->UnequipObject(a_p, b, worn(b, hand), 1, slot, false, false, true, true);
                 }
@@ -324,7 +322,7 @@ namespace FUI::Loadout
                 // weapons and torches only -- armour equips through its own
                 // biped slot.
                 if (e.leftHand && !obj->Is(RE::FormType::Armor)) {
-                    slot = RE::TESForm::LookupByID<RE::BGSEquipSlot>(kLeftHandSlot);
+                    slot = Equip::LeftHandSlot();
                 }
                 // ★★GI103: A RING ARRIVES THROUGH DualRing. Without it the body's
                 // single kRing slot hands the engine a conflict, and its conflict

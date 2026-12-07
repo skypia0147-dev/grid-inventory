@@ -4035,7 +4035,8 @@ namespace FUI::Wheeler
                                               : RE::Actor::SlotTypes::kRightHand);
                 return;
             }
-            const RE::FormID slotId = g_castLeft ? 0x13F43 : 0x13F42;   // Left / Right hand
+            const RE::FormID slotId = g_castLeft ? Equip::Slot::kLeftHand
+                                                 : Equip::Slot::kRightHand;
             auto* slot = RE::TESForm::LookupByID<RE::BGSEquipSlot>(slotId);
             em->EquipSpell(player, spell, slot);
         }
