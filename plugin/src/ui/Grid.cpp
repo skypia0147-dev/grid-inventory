@@ -15219,7 +15219,14 @@ std::function<void(RE::TESBoundObject*, int, RE::ExtraDataList*)> g_dropWorld;
             //
             // ★Same FORM only, as it always was. Steel over iron still swaps --
             // that one really does displace a quiver.
-            const bool ammoMerge = worn && worn == a_held.obj;
+            // ★★AND AMMO ONLY. The AmmoMergeRoom call this replaced returned 0
+            // for anything that was not ammo, and that is where the "ammo"
+            // in ammoMerge lived; deleting the call deleted the test with it.
+            // From then on a dagger dropped over the SAME dagger counted as a
+            // merge, so the displaced one skipped the cursor and went to the
+            // pack -- the very case the identity test below exists for.
+            const bool ammoMerge = worn && worn == a_held.obj &&
+                                   worn->Is(RE::FormType::Ammo);
             const bool swapping = !ammoMerge && worn &&
                                   !(worn == a_held.obj && wsig == a_held.sig &&
                                     a_held.fromDoll && !a_held.swappedOut &&
