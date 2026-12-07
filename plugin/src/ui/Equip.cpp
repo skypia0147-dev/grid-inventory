@@ -264,10 +264,17 @@ namespace FUI::Equip
                 }
                 return false;
             }
-            if (a_obj->Is(RE::FormType::Weapon) || a_obj->Is(RE::FormType::Light)) {
+            if (a_obj->Is(RE::FormType::Weapon)) {
                 // weapons take either hand; shieldL doubles as the left hand
                 return a_slotId == "weapon" || a_slotId == "shieldL";
             }
+            // ★A torch is left-hand only, like a shield, so it is refused on
+            // the weapon slot the way a shield is. Accepting it there was a
+            // drag the engine never honoured: the torch still went to the left
+            // hand, the left weapon went to the pack, and the swap handed the
+            // cursor a copy of the RIGHT weapon that had never come off (it
+            // vanished on the next click).
+            if (a_obj->Is(RE::FormType::Light)) return a_slotId == "shieldL";
             if (a_obj->Is(RE::FormType::Ammo)) return a_slotId == "ammo";
             // potions / scrolls / spell tomes are USED, not worn: any slot is a
             // drop target for them and the engine decides what that means

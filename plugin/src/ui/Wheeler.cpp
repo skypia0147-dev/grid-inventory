@@ -2510,8 +2510,13 @@ namespace FUI::Wheeler
             }
             // ★Armour ignores the hand: there is one place a cuirass goes. The
             // slot id decides the hand only for what can be held.
+            // ★A torch has one hand too, the left -- and the doll's weapon
+            // slot now refuses it (as it refuses a shield), so a right-hand
+            // use must not name that slot.
             const char* slot = obj->Is(RE::FormType::Armor)
                                    ? ""                        // let Equip resolve it
+                               : obj->Is(RE::FormType::Light)
+                                   ? "shieldL"
                                    : (a_leftHand ? "shieldL" : "weapon");
             Equip::EquipItem(obj, slot, a_list[a_slot].uid, -1, a_list[a_slot].sig, {},
                              a_list[a_slot].count);
